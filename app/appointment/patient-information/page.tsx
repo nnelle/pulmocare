@@ -14,6 +14,8 @@ import en from "@/lib/i18n/en";
 import tl from "@/lib/i18n/tl";
 import ceb from "@/lib/i18n/ceb";
 
+export const dynamic = "force-dynamic";
+
 type Language = "en" | "tl" | "ceb";
 
 type PatientProfile = {
