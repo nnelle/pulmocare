@@ -1,5 +1,7 @@
 import { getCurrentUser } from "@/lib/actions/auth.actions";
 
+export const dynamic = "force-dynamic";
+
 const TestAuth = async () => {
   const user = await getCurrentUser();
 
