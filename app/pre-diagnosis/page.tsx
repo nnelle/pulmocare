@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -6,47 +7,30 @@ import Cookies from "js-cookie";
 import en from "@/lib/i18n/en";
 import tl from "@/lib/i18n/tl";
 import ceb from "@/lib/i18n/ceb";
+
 import PredictionResultModal from "@/components/PredictionResultModal";
 import Navbar from "@/components/navbar";
 import Footer from "@/components/Footer";
 import PatientTopbar from "@/components/PatientTopbar";
 
-import { interpretSymptomsFromText } from "@/lib/prediagnosis/textMatcher";
-import { triageSymptoms } from "@/lib/prediagnosis/triage";
+import type { SymptomAnswers } from "@/lib/prediagnosis1/symptoms";
 import {
-  createQuestionState,
-  getNextQuestion,
-  recordAnswer,
-  recordSupportingSymptoms,
-  type FollowUpQuestion,
-  type QuestionState,
-  type QuestionAnswer,
-} from "@/lib/prediagnosis/questions";
-import type { SymptomId } from "@/lib/prediagnosis/symptoms";
-import { predictDisease } from "@/lib/prediagnosis/prediction";
+  startPrediagnosis,
+  updatePrediagnosisAnswers,
+  completePrediagnosis,
+} from "@/lib/prediagnosis1";
 
 type Language = "en" | "tl" | "ceb";
 
-const translations = {
-  en,
-  tl,
-  ceb,
-};
+const translations = { en, tl, ceb };
 
 type PredictionResult = {
   success: boolean;
   status: string;
   can_predict: boolean;
   prediction: string | null;
-
-  /**
-   * Normalized disease match score.
-   * This is not a probability.
-   */
   disease_match_score: number;
-
- match_level?: "LOW" | "MODERATE" | "HIGH";
-
+  match_level?: "LOW" | "MODERATE" | "HIGH";
   matched_diseases?: {
     disease: string;
     displayName: string;
@@ -55,11 +39,8 @@ type PredictionResult = {
     matchedSymptoms: string[];
     negativeSymptoms: string[];
   }[];
-
   message: string;
-
   red_flag_matches?: string[];
-
   triage?: {
     level: string;
     red_flag: boolean;
@@ -81,47 +62,189 @@ type PendingPrediction = {
   savedAt?: string;
 };
 
+type AssessmentStep =
+  | "cough"
+  | "coughDuration"
+  | "coughDescription"
+  | "fever"
+  | "feverSeverity"
+  | "chestPain"
+  | "fatigue"
+  | "breathing"
+  | "otherSymptoms";
+
+type Option<T extends string> = {
+  value: T;
+  label: Record<Language, string>;
+};
+
+type BreathingSymptom =
+  SymptomAnswers["breathingSymptoms"][number];
+
+type OtherSymptom =
+  SymptomAnswers["otherSymptoms"][number];
+
+const breathingOptions: Option<BreathingSymptom>[] = [
+  {
+    value: "difficulty_breathing",
+    label: {
+      en: "Difficulty breathing",
+      tl: "Hirap sa paghinga",
+      ceb: "Lisod ang pagginhawa",
+    },
+  },
+  {
+    value: "rapid_breathing",
+    label: {
+      en: "Rapid breathing",
+      tl: "Mabilis na paghinga",
+      ceb: "Paspas nga pagginhawa",
+    },
+  },
+  {
+    value: "wheezing",
+    label: {
+      en: "Wheezing",
+      tl: "May tunog o sipol kapag humihinga",
+      ceb: "Naay tingog o sipol inig ginhawa",
+    },
+  },
+];
+
+const otherOptions: Option<OtherSymptom>[] = [
+  {
+    value: "night_sweats",
+    label: {
+      en: "Night sweats",
+      tl: "Pagpapawis sa gabi",
+      ceb: "Pagpang singot sa gabii",
+    },
+  },
+  {
+    value: "weight_loss",
+    label: {
+      en: "Unexplained weight loss",
+      tl: "Hindi maipaliwanag na pagbaba ng timbang",
+      ceb: "Walay klarong hinungdan nga pagniwang",
+    },
+  },
+  {
+    value: "loss_of_appetite",
+    label: {
+      en: "Loss of appetite",
+      tl: "Kawalan ng gana kumain",
+      ceb: "Walay gana mokaon",
+    },
+  },
+  {
+    value: "recent_cold_or_flu",
+    label: {
+      en: "Recent cold or flu",
+      tl: "Kamakailang sipon o trangkaso",
+      ceb: "Bag-ohay nga sip-on o trangkaso",
+    },
+  },
+  {
+    value: "chills",
+    label: {
+      en: "Chills",
+      tl: "Panginginig",
+      ceb: "Pangurog",
+    },
+  },
+  {
+    value: "sudden_onset",
+    label: {
+      en: "Sudden onset of symptoms",
+      tl: "Biglaang pagsisimula ng sintomas",
+      ceb: "Kalit nga pagsugod sa mga sintomas",
+    },
+  },
+  {
+    value: "sore_throat",
+    label: {
+      en: "Sore throat",
+      tl: "Masakit na lalamunan",
+      ceb: "Sakit sa tutunlan",
+    },
+  },
+  {
+    value: "runny_or_stuffy_nose",
+    label: {
+      en: "Runny or stuffy nose",
+      tl: "Sipon o baradong ilong",
+      ceb: "Sige og sip-on o barado ang ilong",
+    },
+  },
+  {
+    value: "body_aches",
+    label: {
+      en: "Body aches",
+      tl: "Pananakit ng katawan",
+      ceb: "Kasakit sa lawas",
+    },
+  },
+  {
+    value: "headache",
+    label: {
+      en: "Headache",
+      tl: "Sakit ng ulo",
+      ceb: "Sakit sa ulo",
+    },
+  },
+];
+
+const stepNumber: Record<AssessmentStep, number> = {
+  cough: 1,
+  coughDuration: 1,
+  coughDescription: 1,
+  fever: 2,
+  feverSeverity: 2,
+  chestPain: 3,
+  fatigue: 4,
+  breathing: 5,
+  otherSymptoms: 6,
+};
+
 export default function PreDiagnosisPage() {
   const [language, setLanguage] = useState<Language>("en");
   const [symptoms, setSymptoms] = useState("");
-  const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<PredictionResult | null>(null);
   const [isPredicting, setIsPredicting] = useState(false);
 
-  // Rule-based follow-up state
-  const [questionState, setQuestionState] =
-    useState<QuestionState | null>(null);
+  const [answers, setAnswers] = useState<SymptomAnswers>(
+    () => startPrediagnosis().answers,
+  );
 
-  const [currentQuestion, setCurrentQuestion] =
-    useState<FollowUpQuestion | null>(null);
+  const [currentStep, setCurrentStep] =
+    useState<AssessmentStep>("cough");
 
-  // Load saved language
+  const [assessmentStarted, setAssessmentStarted] = useState(false);
+
+  const t = translations[language];
+
+  // Load saved language.
   useEffect(() => {
     const savedLanguage = Cookies.get(
       "pulmocare-language",
     ) as Language;
 
-    if (
-      savedLanguage === "en" ||
-      savedLanguage === "tl" ||
-      savedLanguage === "ceb"
-    ) {
+    if (savedLanguage === "en" || savedLanguage === "tl" || savedLanguage === "ceb") {
       setLanguage(savedLanguage);
     }
   }, []);
 
-  // Restore a guest's pending assessment after login or registration
+  // Restore a guest's pending assessment after login or registration.
   useEffect(() => {
     try {
       const pendingData = sessionStorage.getItem(
-        "pulmocare_pending_prediction"
+        "pulmocare_pending_prediction",
       );
 
       if (!pendingData) return;
 
       const pending: PendingPrediction = JSON.parse(pendingData);
 
-      // Validate the essential assessment data
       if (
         typeof pending.status !== "string" ||
         typeof pending.confidence !== "number" ||
@@ -132,10 +255,8 @@ export default function PreDiagnosisPage() {
         return;
       }
 
-      // Restore the original symptom description
       setSymptoms(pending.symptoms);
 
-      // Restore the assessment result
       setResult({
         success: true,
         status: pending.status.toLowerCase(),
@@ -143,46 +264,33 @@ export default function PreDiagnosisPage() {
         prediction: pending.prediction,
         disease_match_score: pending.confidence,
         message: pending.message,
-
-        // The original save payload does not contain
-        // the individual disease-match breakdown.
         matched_diseases: [],
-
         red_flag_matches: pending.redFlagMatches ?? [],
-
         triage: {
           level: pending.triageLevel || pending.status.toLowerCase(),
           red_flag: pending.redFlag ?? false,
-          respiratory_symptoms:
-            pending.respiratorySymptoms ?? false,
+          respiratory_symptoms: pending.respiratorySymptoms ?? false,
         },
       });
 
-      // Clear any unfinished questionnaire state
-      setQuestionState(null);
-      setCurrentQuestion(null);
+      setAnswers(startPrediagnosis().answers);
+      setCurrentStep("cough");
+      setAssessmentStarted(false);
 
       console.log("Pending PulmoCare assessment restored.");
     } catch (error) {
-      console.error(
-        "Unable to restore pending assessment:",
-        error
-      );
+      console.error("Unable to restore pending assessment:", error);
     }
   }, []);
 
-  // Listen for language changes
+  // Listen for language changes.
   useEffect(() => {
     const handleLanguageChange = () => {
       const savedLanguage = Cookies.get(
         "pulmocare-language",
       ) as Language;
 
-      if (
-        savedLanguage === "en" ||
-        savedLanguage === "tl" ||
-        savedLanguage === "ceb"
-      ) {
+      if (savedLanguage === "en" || savedLanguage === "tl" || savedLanguage === "ceb") {
         setLanguage(savedLanguage);
       }
     };
@@ -200,281 +308,520 @@ export default function PreDiagnosisPage() {
     };
   }, []);
 
-  const t = translations[language];
-
-  // Build result
-  const buildResult = (
-    status: string,
-    canPredict: boolean,
-    message: string,
-    detectedSymptoms: string[],
-    redFlags: string[],
-    prediction: ReturnType<typeof predictDisease> = null,
-  ): PredictionResult => {
-    const diseaseMatchScore = prediction?.score ?? 0;
-
-    
-    return {
-      success: true,
-      status: status.toLowerCase(),
-      can_predict: canPredict,
-      prediction: prediction?.disease ?? null,
-      disease_match_score: diseaseMatchScore,
-      match_level: prediction?.matchLevel,
-
-      // Include all diseases tied at the highest score.
-      matched_diseases:
-        prediction?.matchedDiseases.map((match) => ({
-          disease: match.disease,
-          displayName: match.displayName,
-          score: match.score,
-          matchLevel: match.matchLevel,
-          matchedSymptoms: match.matchedSymptoms,
-          negativeSymptoms: match.negativeSymptoms,
-        })) ?? [],
-
-      message,
-      red_flag_matches: redFlags,
-      triage: {
-        level: status.toLowerCase(),
-        red_flag: status === "URGENT",
-        respiratory_symptoms: detectedSymptoms.length > 0,
-      },
-    };
-
+  const text = (
+    enText: string,
+    tlText: string,
+    cebText: string,
+  ) => {
+    if (language === "tl") return tlText;
+    if (language === "ceb") return cebText;
+    return enText;
   };
 
-  // Finish prediction
-  const finishPrediction = (state: QuestionState) => {
-    const positiveSymptoms = state.positiveSymptoms ?? [];
-    const redFlags = state.redFlags ?? [];
-
-    // Red flags
-    if (redFlags.length > 0) {
-      setResult(
-        buildResult(
-          "URGENT",
-          false,
-          "A symptom that may require prompt medical evaluation was identified.",
-          positiveSymptoms,
-          redFlags,
-        ),
-      );
-
-      setQuestionState(state);
-      setCurrentQuestion(null);
-      return;
-    }
-
-    // Insufficient information
-    if (positiveSymptoms.length < 5) {
-      setResult(
-        buildResult(
-          "INSUFFICIENT",
-          false,
-          "The collected symptom information is not sufficient to provide a rule-based pre-diagnosis result.",
-          positiveSymptoms,
-          [],
-        ),
-      );
-
-      setQuestionState(state);
-      setCurrentQuestion(null);
-      return;
-    }
-
-    // Disease scoring
-    const prediction = predictDisease(state);
-
-    // No disease reached threshold
-    if (!prediction) {
-      setResult(
-        buildResult(
-          "VALID",
-          false,
-          "The collected symptoms were sufficient for screening, but no pulmonary infection category reached the required disease-match threshold.",
-          positiveSymptoms,
-          [],
-        ),
-      );
-
-      setQuestionState(state);
-      setCurrentQuestion(null);
-      return;
-    }
-
-    // Valid prediction
-    setResult(
-      buildResult(
-        "VALID",
-        true,
-        "The screening questions have been completed and the collected symptom information has been evaluated.",
-        positiveSymptoms,
-        [],
-        prediction,
-      ),
+  const updateAnswer = (
+    field: keyof SymptomAnswers,
+    value: unknown,
+  ) => {
+    const updated = updatePrediagnosisAnswers(
+      answers,
+      { [field]: value } as Partial<SymptomAnswers>,
     );
 
-    setQuestionState(state);
-    setCurrentQuestion(null);
+    setAnswers(updated);
+    return updated;
   };
 
-  // Continue adult follow-up questions
-  const continueQuestionFlow = (state: QuestionState) => {
-    const nextQuestion = getNextQuestion(state);
+  const goToNextStep = (currentAnswers: SymptomAnswers) => {
+    switch (currentStep) {
+      case "cough":
+        setCurrentStep(
+          currentAnswers.cough ? "coughDuration" : "fever"
+        );
+        break;
 
-    if (nextQuestion) {
-      setQuestionState(state);
-      setCurrentQuestion(nextQuestion);
-      setResult(null);
+      case "coughDuration":
+        setCurrentStep("coughDescription");
+        break;
+
+      case "coughDescription":
+        setCurrentStep("fever");
+        break;
+
+      case "fever":
+        setCurrentStep(
+          currentAnswers.fever ? "feverSeverity" : "chestPain"
+        );
+        break;
+
+      case "feverSeverity":
+        setCurrentStep("chestPain");
+        break;
+
+      case "chestPain":
+        setCurrentStep("fatigue");
+        break;
+
+      case "fatigue":
+        setCurrentStep("breathing");
+        break;
+
+      case "breathing":
+        setCurrentStep("otherSymptoms");
+        break;
+
+      case "otherSymptoms":
+        finishAssessment();
+        break;
+    }
+  };
+
+  const handleSingleAnswer = (
+    field: keyof SymptomAnswers,
+    value: boolean | string,
+  ) => {
+    let normalizedValue = value;
+
+    // Convert Yes/No strings into actual booleans.
+    if (
+      field === "cough" ||
+      field === "fever" ||
+      field === "chestPain" ||
+      field === "fatigue"
+    ) {
+      normalizedValue = value === "yes";
+    }
+
+    const updatedAnswers = updatePrediagnosisAnswers(
+      answers,
+      {
+        [field]: normalizedValue,
+      } as Partial<SymptomAnswers>,
+    );
+
+    setAnswers(updatedAnswers);
+    goToNextStep(updatedAnswers);
+  };
+
+  const toggleBreathingSymptom = (value: BreathingSymptom) => {
+    const current = answers.breathingSymptoms ?? [];
+
+    const updated = current.includes(value)
+      ? current.filter((item) => item !== value)
+      : [...current, value];
+
+    updateAnswer("breathingSymptoms", updated);
+  };
+
+  const toggleOtherSymptom = (value: OtherSymptom) => {
+    const current = answers.otherSymptoms ?? [];
+
+    const updated = current.includes(value)
+      ? current.filter((item) => item !== value)
+      : [...current, value];
+
+    updateAnswer("otherSymptoms", updated);
+  };
+
+  const finishAssessment = () => {
+    const assessment = completePrediagnosis(answers);
+
+    if (!assessment.isComplete) {
       return;
     }
 
-    setQuestionState(state);
-    setCurrentQuestion(null);
     setIsPredicting(true);
 
-    setTimeout(() => {
+    window.setTimeout(() => {
+      const prediction = assessment.prediction;
+
+      setSymptoms(assessment.symptoms.join(", "));
+
+      setResult({
+        success: true,
+        status: prediction ? "completed" : "no_match",
+        can_predict: Boolean(prediction),
+        prediction: prediction?.disease ?? null,
+        disease_match_score: prediction?.score ?? 0,
+        match_level: prediction?.matchLevel,
+        matched_diseases:
+          prediction?.matchedDiseases.map((match) => ({
+            disease: match.disease,
+            displayName: match.displayName,
+            score: match.score,
+            matchLevel: match.matchLevel,
+            matchedSymptoms: match.matchedSymptoms,
+            negativeSymptoms: [],
+          })) ?? [],
+        message: prediction
+          ? text(
+              "The assessment has been completed. Your reported symptoms have been evaluated.",
+              "Nakumpleto na ang pagsusuri. Sinuri na ang mga sintomas na iyong iniulat.",
+              "Nahuman na ang assessment. Gisusi na ang mga sintomas nga imong gitaho.",
+            )
+          : text(
+              "There are not enough matching symptoms to provide a preliminary assessment of a specific pulmonary infection. However, the symptoms you reported may still be associated with a pulmonary infection or another respiratory condition. This result does not rule out an infection. Further evaluation by a healthcare professional is recommended.",
+              "Hindi sapat ang mga tumutugmang sintomas upang makapagbigay ng paunang pagtatasa para sa isang partikular na impeksyon sa baga. Gayunpaman, ang mga sintomas na iniulat mo ay maaari pa ring maiugnay sa impeksyon sa baga o iba pang kondisyon sa paghinga. Hindi inaalis ng resultang ito ang posibilidad ng impeksyon. Inirerekomenda ang karagdagang pagsusuri ng isang healthcare professional.",
+              "Dili igo ang mga sintomas nga nagtugma aron makahatag og pasiuna nga pagtasa sa usa ka piho nga impeksyon sa baga. Bisan pa niini, ang mga sintomas nga imong gitaho mahimo gihapong may kalabotan sa impeksyon sa baga o uban pang kondisyon sa pagginhawa. Dili niini gipasabot nga walay impeksyon. Girekomenda ang dugang nga pagsusi sa usa ka healthcare professional.",
+            ),
+        red_flag_matches: [],
+        triage: {
+          level: prediction ? "completed" : "no_match",
+          red_flag: false,
+          respiratory_symptoms:
+            answers.breathingSymptoms.length > 0,
+        },
+      });
+
       setIsPredicting(false);
-      finishPrediction(state);
     }, 1500);
   };
 
-  // Submit initial symptoms
-  const handleSubmit = async (
-    event: React.FormEvent<HTMLFormElement>,
-  ) => {
-    event.preventDefault();
-
-    if (!symptoms.trim()) {
+  const handleContinue = () => {
+    if (currentStep === "breathing") {
+      setCurrentStep("otherSymptoms");
       return;
     }
 
-    setLoading(true);
+    if (currentStep === "otherSymptoms") {
+      finishAssessment();
+    }
+  };
+
+  const resetAssessment = () => {
+    setAnswers(startPrediagnosis().answers);
+    setCurrentStep("cough");
+    setSymptoms("");
     setResult(null);
-    setQuestionState(null);
-    setCurrentQuestion(null);
-
-    try {
-      // 1. Interpret free-text symptoms
-      const interpretation = interpretSymptomsFromText(
-        symptoms.trim(),
-      );
-
-      // 2. Initial triage
-      const triage = triageSymptoms(
-        interpretation.symptoms,
-        interpretation.redFlags,
-      );
-
-      console.log(
-        "PulmoCare rule-based interpretation:",
-        interpretation,
-      );
-
-      // 3. Red flag
-      if (triage.status === "URGENT") {
-        setResult(
-          buildResult(
-            "URGENT",
-            false,
-            triage.message,
-            interpretation.symptoms,
-            interpretation.redFlags,
-          ),
-        );
-
-        return;
-      }
-
-      // 4. No relevant symptoms
-      if (triage.status === "UNRELATED") {
-        setResult(
-          buildResult(
-            "UNRELATED",
-            false,
-            triage.message,
-            interpretation.symptoms,
-            interpretation.redFlags,
-          ),
-        );
-
-        return;
-      }
-
-      // 5. Create follow-up state
-      const initialState = createQuestionState(
-        interpretation.symptoms,
-      );
-
-      // 6. Start adult screening
-      continueQuestionFlow(initialState);
-    } catch (error) {
-      console.error(
-        "Rule-based pre-diagnosis failed:",
-        error,
-      );
-
-      setResult({
-        success: false,
-        status: "error",
-        can_predict: false,
-        prediction: null,
-        disease_match_score: 0,
-        message:
-          "Unable to process the symptoms. Please try again.",
-      });
-    } finally {
-      setLoading(false);
-    }
+    setAssessmentStarted(false);
   };
 
-  // Handle follow-up answers
-  const handleFollowUpAnswer = (
-    answer: QuestionAnswer | QuestionAnswer[],
-  ) => {
-    if (!questionState || !currentQuestion) {
-      return;
-    }
-
-    // Multi-select question
-    if (currentQuestion.type === "multi_select") {
-      const updatedState = recordSupportingSymptoms(
-        questionState,
-        answer as SymptomId[],
-      );
-
-      continueQuestionFlow(updatedState);
-      return;
-    }
-
-    // Normal question
-    const updatedState = recordAnswer(
-      questionState,
-      currentQuestion.id,
-      answer as QuestionAnswer,
-    );
-
-    continueQuestionFlow(updatedState);
-  };
-
-  // Format prediction label
-  const formatPrediction = (prediction: string | null) => {
-    if (!prediction) {
-      return "";
-    }
-
-    return prediction
-      .replaceAll("_", " ")
-      .replace(/\b\w/g, (letter) => letter.toUpperCase());
-  };
-
-  // Close result
   const closeResult = () => {
     setResult(null);
-    setQuestionState(null);
-    setCurrentQuestion(null);
   };
+
+  const selectedTileClass = (selected: boolean) =>
+    `flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${
+      selected
+        ? "border-red-500 bg-red-50 text-red-700 ring-2 ring-red-500/10 dark:border-red-400 dark:bg-red-950/30 dark:text-red-300"
+        : "border-gray-200 bg-white text-gray-700 hover:border-red-300 hover:bg-red-50/50 dark:border-dark-500 dark:bg-dark-300 dark:text-gray-200 dark:hover:border-red-500"
+    }`;
+
+  const renderSingleChoice = (
+    options: {
+      value: string;
+      label: string;
+    }[],
+    field: keyof SymptomAnswers,
+  ) => (
+    <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          onClick={() => handleSingleAnswer(field, option.value)}
+          className={selectedTileClass(false)}
+        >
+          <span>{option.label}</span>
+          <span className="ml-3 text-red-500">→</span>
+        </button>
+      ))}
+    </div>
+  );
+
+  const renderMultiChoice = <T extends string>(
+    options: Option<T>[],
+    selectedValues: T[],
+    onToggle: (value: T) => void,
+  ) => (
+    <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {options.map((option) => {
+        const selected = selectedValues.includes(option.value);
+
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onToggle(option.value)}
+            className={selectedTileClass(selected)}
+          >
+            <span>{option.label[language]}</span>
+
+            <span
+              className={`ml-3 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-xs ${
+                selected
+                  ? "border-red-500 bg-red-500 text-white"
+                  : "border-gray-300 text-transparent dark:border-gray-500"
+              }`}
+            >
+              ✓
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const questionContent = () => {
+    switch (currentStep) {
+      case "cough":
+        return {
+          title: text(
+            "Are you currently experiencing a cough?",
+            "Nakakaranas ka ba ngayon ng ubo?",
+            "Naga-ubo ba ka karon?",
+          ),
+          description: text(
+            "Select the answer that best describes your condition.",
+            "Piliin ang sagot na pinakaangkop sa iyong kalagayan.",
+            "Pilia ang tubag nga labing angay sa imong kahimtang.",
+          ),
+          content: renderSingleChoice(
+            [
+              {
+                value: "yes",
+                label: text("Yes", "Oo", "Oo"),
+              },
+              {
+                value: "no",
+                label: text("No", "Hindi", "Dili"),
+              },
+            ],
+            "cough",
+          ),
+        };
+
+      case "coughDuration":
+        return {
+          title: text(
+            "How long have you been coughing?",
+            "Gaano ka na katagal inuubo?",
+            "Unsa na kadugay ang imong pag-ubo?",
+          ),
+          description: text(
+            "Choose the duration that best matches your cough.",
+            "Piliin ang tagal na pinakamalapit sa iyong nararanasan.",
+            "Pilia ang gidugayon nga labing duol sa imong nasinati.",
+          ),
+          content: renderSingleChoice(
+            [
+              {
+                value: "less_than_one_week",
+                label: text(
+                  "Less than one week",
+                  "Mas mababa sa isang linggo",
+                  "Wala pa moabot og usa ka semana",
+                ),
+              },
+              {
+                value: "one_week_or_longer",
+                label: text(
+                  "One week or longer",
+                  "Isang linggo o higit pa",
+                  "Usa ka semana o labaw pa",
+                ),
+              },
+              {
+                value: "two_weeks_or_longer",
+                label: text(
+                  "Two weeks or longer",
+                  "Dalawang linggo o higit pa",
+                  "Duha ka semana o labaw pa",
+                ),
+              },
+            ],
+            "coughDuration",
+          ),
+        };
+
+      case "coughDescription":
+        return {
+          title: text(
+            "What best describes your cough?",
+            "Alin ang pinakamahusay na naglalarawan sa iyong ubo?",
+            "Unsa ang labing angay nga paghulagway sa imong ubo?",
+          ),
+          description: text(
+            "Select the description that applies to you.",
+            "Piliin ang paglalarawan na naaangkop sa iyo.",
+            "Pilia ang paghulagway nga angay kanimo.",
+          ),
+          content: renderSingleChoice(
+            [
+              {
+                value: "phlegm",
+                label: text(
+                  "Cough with phlegm",
+                  "Ubo na may plema",
+                  "Ubo nga naay plema",
+                ),
+              },
+              {
+                value: "phlegm_and_blood",
+                label: text(
+                  "Phlegm with blood",
+                  "Plema na may dugo",
+                  "Plema nga naay dugo",
+                ),
+              },
+            ],
+            "coughDescription",
+          ),
+        };
+
+      case "fever":
+        return {
+          title: text(
+            "Do you currently have a fever?",
+            "May lagnat ka ba ngayon?",
+            "Gihilantan ba ka karon?",
+          ),
+          description: text(
+            "Select whether you have experienced a fever.",
+            "Piliin kung nakakaranas ka ng lagnat.",
+            "Pilia kung gihilantan ba ka.",
+          ),
+          content: renderSingleChoice(
+            [
+              {
+                value: "yes",
+                label: text("Yes", "Oo", "Oo"),
+              },
+              {
+                value: "no",
+                label: text("No", "Hindi", "Dili"),
+              },
+            ],
+            "fever",
+          ),
+        };
+
+      case "feverSeverity":
+        return {
+          title: text(
+            "How would you describe your fever?",
+            "Paano mo ilalarawan ang iyong lagnat?",
+            "Unsaon nimo paghulagway ang imong hilanat?",
+          ),
+          description: text(
+            "Choose the level that best describes your fever.",
+            "Piliin ang antas na pinakamalapit sa iyong lagnat.",
+            "Pilia ang lebel nga labing angay sa imong hilanat.",
+          ),
+          content: renderSingleChoice(
+            [
+              {
+                value: "mild",
+                label: text("Mild fever", "Banayad na lagnat", "Hinay nga hilanat"),
+              },
+              {
+                value: "high",
+                label: text("High fever", "Mataas na lagnat", "Taas nga hilanat"),
+              },
+            ],
+            "feverSeverity",
+          ),
+        };
+
+      case "chestPain":
+        return {
+          title: text(
+            "Are you experiencing chest pain or discomfort?",
+            "Nakakaranas ka ba ng pananakit o discomfort sa dibdib?",
+            "Nakasinati ba ka og kasakit o dili komportable nga pagbati sa dughan?",
+          ),
+          description: text(
+            "Include chest tightness or discomfort when breathing or coughing.",
+            "Isama ang paninikip o discomfort sa dibdib kapag humihinga o umuubo.",
+            "Iapil ang pagbati nga hugot o dili komportable ang dughan inig ginhawa o ubo.",
+          ),
+          content: renderSingleChoice(
+            [
+              {
+                value: "yes",
+                label: text("Yes", "Oo", "Oo"),
+              },
+              {
+                value: "no",
+                label: text("No", "Hindi", "Dili"),
+              },
+            ],
+            "chestPain",
+          ),
+        };
+
+      case "fatigue":
+        return {
+          title: text(
+            "Have you been experiencing unusual tiredness or fatigue?",
+            "Nakakaranas ka ba ng hindi pangkaraniwang pagkapagod?",
+            "Nakasinati ba ka og dili kasagarang kakapoy?",
+          ),
+          description: text(
+            "Consider whether you feel unusually weak or tired.",
+            "Isaalang-alang kung nakakaramdam ka ng hindi pangkaraniwang panghihina o pagkapagod.",
+            "Hunahunaa kung gibati ba nimo ang dili kasagarang kaluya o kakapoy.",
+          ),
+          content: renderSingleChoice(
+            [
+              {
+                value: "yes",
+                label: text("Yes", "Oo", "Oo"),
+              },
+              {
+                value: "no",
+                label: text("No", "Hindi", "Dili"),
+              },
+            ],
+            "fatigue",
+          ),
+        };
+
+      case "breathing":
+        return {
+          title: text(
+            "Are you experiencing any of these breathing symptoms?",
+            "Nararanasan mo ba ang alinman sa mga sumusunod na sintomas sa paghinga?",
+            "Nasinati ba nimo ang bisan hain niini nga mga sintomas sa pagginhawa?",
+          ),
+          description: text(
+            "Select all symptoms that apply. You may select more than one.",
+            "Piliin ang lahat ng naaangkop na sintomas. Maaari kang pumili ng higit sa isa.",
+            "Pilia ang tanan nga angay nga sintomas. Mahimo kang mopili og labaw sa usa.",
+          ),
+          content: renderMultiChoice(
+            breathingOptions,
+            answers.breathingSymptoms,
+            toggleBreathingSymptom,
+          ),
+        };
+
+      case "otherSymptoms":
+        return {
+          title: text(
+            "Are you experiencing any of these other symptoms?",
+            "Nararanasan mo ba ang alinman sa mga sumusunod na sintomas?",
+            "Nasinati ba nimo ang bisan hain niini nga mga sintomas?",
+          ),
+          description: text(
+            "Select all symptoms that apply. You may select more than one.",
+            "Piliin ang lahat ng naaangkop na sintomas. Maaari kang pumili ng higit sa isa.",
+            "Pilia ang tanan nga angay nga sintomas. Mahimo kang mopili og labaw sa usa.",
+          ),
+          content: renderMultiChoice(
+            otherOptions,
+            answers.otherSymptoms,
+            toggleOtherSymptom,
+          ),
+        };
+    }
+  };
+
+  const currentQuestion = questionContent();
+  const currentQuestionNumber = stepNumber[currentStep];
+  const progress = (currentQuestionNumber / 6) * 100;
+  const isMultiSelect =
+    currentStep === "breathing" || currentStep === "otherSymptoms";
 
   return (
     <div className="pulmocare-background">
@@ -482,316 +829,307 @@ export default function PreDiagnosisPage() {
       <PatientTopbar user={null} />
 
       <main>
-        <section className="px-4 pb-10 pt-16 sm:px-8 sm:pb-14 sm:pt-20 lg:px-12 lg:pt-18">
-          {/* Background decoration */}
+        <section className="px-4 pb-10 pt-16 sm:px-8 sm:pb-14 sm:pt-20 lg:px-12">
           <div className="pointer-events-none absolute right-0 top-20 h-72 w-72 rounded-full bg-[#E4B83D]/5 blur-3xl" />
-
           <div className="pointer-events-none absolute bottom-0 left-0 h-72 w-72 rounded-full bg-[#D94A45]/5 blur-3xl" />
 
           <div className="relative mx-auto max-w-7xl">
-            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-              <div className="min-w-0 space-y-6">
-            {/* Instructions */}
-            <div
-              className="
-                group rounded-3xl border border-gray-200
-                bg-white p-7 shadow-sm transition duration-300
-                hover:-translate-y-0.5 hover:shadow-lg
-                dark:border-dark-500 dark:bg-dark-400 sm:p-8
-              "
-            >
-              {/* Header */}
-              <div className="flex items-start gap-4">
-                <div
-                  className="
-                    flex h-14 w-14 shrink-0 items-center
-                    justify-center rounded-2xl
-                    bg-gradient-to-br from-red-500/10 to-yellow-400/20
-                    text-2xl ring-1 ring-red-100 transition duration-300
-                    group-hover:scale-105 dark:ring-red-500/20
-                  "
-                >
-                  🩺
-                </div>
+            <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2 lg:auto-rows-[550px]">
+              
+{/* Instructions */}
+<div className="h-full min-h-0 min-w-0">
+  <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-gray-200 bg-white p-7 shadow-sm transition duration-300 hover:shadow-lg dark:border-dark-500 dark:bg-dark-400 sm:p-8">
 
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">
-                    PulmoCare
-                  </p>
+    {/* Scrollable instructions content */}
+    <div className="min-h-0 flex-1 overflow-y-auto pr-2">
 
-                  <h2 className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">
-                    {language === "en"
-                      ? "Before you begin"
-                      : language === "tl"
-                        ? "Bago ka magsimula"
-                        : "Sa dili pa ka magsugod"}
-                  </h2>
+      {/* Introduction */}
+      <div className="flex items-start gap-4">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-red-500/10 to-yellow-400/20 text-2xl ring-1 ring-red-100 dark:ring-red-500/20">
+          🩺
+        </div>
 
-                  <p className="mt-2 text-sm leading-5 text-gray-600 dark:text-gray-300">
-                    {language === "en"
-                      ? "Describe the symptoms you are currently experiencing as accurately as possible."
-                      : language === "tl"
-                        ? "Ilarawan nang malinaw at tumpak hangga't maaari ang mga sintomas na iyong nararanasan."
-                        : "Ihulagway sa tukma kutob sa mahimo ang mga sintomas nga imong nasinati karon."}
-                  </p>
-                </div>
-              </div>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">
+            PulmoCare
+          </p>
+
+          <h2 className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">
+            {text(
+              "Before you begin",
+              "Bago ka magsimula",
+              "Sa dili pa ka magsugod",
+            )}
+          </h2>
+
+          <p className="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-300">
+            {text(
+              "Answer the following questions based on the symptoms you are currently experiencing.",
+              "Sagutin ang mga sumusunod na tanong batay sa mga sintomas na iyong nararanasan ngayon.",
+              "Tubaga ang mosunod nga mga pangutana base sa mga sintomas nga imong nasinati karon.",
+            )}
+          </p>
+        </div>
+      </div>
+
+      {/* How the assessment works */}
+      <div className="mt-8 rounded-2xl border border-gray-100 bg-gray-50 p-5 dark:border-dark-500 dark:bg-dark-300">
+        <h3 className="text-base font-semibold text-gray-900 dark:text-white">
+          {text(
+            "How does the pre-diagnosis work?",
+            "Paano gumagana ang pre-diagnosis?",
+            "Giunsa pagtrabaho ang pre-diagnosis?",
+          )}
+        </h3>
+
+        <div className="mt-5 space-y-5">
+          {[
+            {
+              number: "1",
+              title: text(
+                "Answer six main screening questions",
+                "Sagutin ang anim na pangunahing tanong",
+                "Tubaga ang unom ka pangunang pangutana",
+              ),
+            },
+            {
+              number: "2",
+              title: text(
+                "Provide additional details when needed",
+                "Magbigay ng karagdagang detalye kung kinakailangan",
+                "Paghatag og dugang nga detalye kung gikinahanglan",
+              ),
+            },
+            {
+              number: "3",
+              title: text(
+                "View your preliminary assessment",
+                "Tingnan ang iyong paunang pagsusuri",
+                "Tan-awa ang imong pasiuna nga assessment",
+              ),
+            },
+          ].map((item) => (
+            <div key={item.number} className="flex gap-3">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-100 text-xs font-bold text-red-600 dark:bg-red-950/40 dark:text-red-400">
+                {item.number}
+              </span>
+
+              <h4 className="pt-0.5 text-sm font-medium text-gray-800 dark:text-gray-200">
+                {item.title}
+              </h4>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Medical disclaimer */}
+      <div className="mt-6 rounded-2xl border border-yellow-200 bg-gradient-to-r from-yellow-50 to-red-50 p-5 dark:border-yellow-900 dark:from-yellow-950/30 dark:to-red-950/20">
+        <div className="flex items-start gap-3">
+          <span className="text-lg">⚠️</span>
+
+          <p className="text-xs leading-5 text-yellow-800 dark:text-yellow-200">
+            {text(
+              "This pre-diagnosis is for preliminary assessment only. It does not confirm or rule out a disease and does not replace evaluation by a qualified healthcare professional.",
+              "Ang pre-diagnosis na ito ay para lamang sa paunang pagsusuri. Hindi nito kinukumpirma o inaalis ang posibilidad ng sakit at hindi ito kapalit ng pagsusuri ng kwalipikadong healthcare professional.",
+              "Kini nga pre-diagnosis para lamang sa pasiuna nga pagsusi. Dili kini mokumpirma o mopawala sa posibilidad sa sakit ug dili mopuli sa pagsusi sa kwalipikadong healthcare professional.",
+            )}
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
 
               
-              {/* How the pre-diagnosis works */}
-              <div className="mt-8 rounded-2xl border border-gray-100 bg-gray-50 p-5 dark:border-dark-500 dark:bg-dark-300">
-                <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                  {language === "en"
-                    ? "How does the pre-diagnosis work?"
-                    : language === "tl"
-                      ? "Paano gumagana ang pre-diagnosis?"
-                      : "Giunsa pagtrabaho ang pre-diagnosis?"}
-                </h3>
+{/* Questionnaire */}
+<div className="h-full min-h-0 min-w-0">
+  <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-gray-200 bg-white p-7 shadow-sm transition duration-300 hover:shadow-lg dark:border-dark-500 dark:bg-dark-400 sm:p-8">
 
-                <div className="mt-5 space-y-5">
+    {/* Scrollable questionnaire content */}
+    <div className="min-h-0 flex-1 overflow-y-auto pr-2">
 
-                 
+      {!assessmentStarted ? (
+        <>
+          <p className="text-sm font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">
+            {text(
+              "Symptom screening",
+              "Pagsusuri ng sintomas",
+              "Pagsusi sa sintomas",
+            )}
+          </p>
 
-                  {/* Step 2 */}
-                  <div className="flex gap-3">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-100 text-xs                       font-bold text-red-600 dark:bg-red-950/40 dark:text-red-400">
-                      1
-                    </span>
+          <h1 className="mt-2 text-2xl font-bold text-gray-900 dark:text-white">
+            {text(
+              "Start your assessment",
+              "Simulan ang iyong pagsusuri",
+              "Sugdi ang imong assessment",
+            )}
+          </h1>
 
-                    <div>
-                      <h4 className="text-xs font-semibold text-gray-900 dark:text-white">
-                        {language === "en"
-                          ? "Initial symptom screening"
-                          : language === "tl"
-                            ? "Paunang pagsusuri ng sintomas"
-                            : "Inisyal nga pagsusi sa sintomas"}
-                      </h4>
+          <p className="mt-3 text-sm leading-6 text-gray-600 dark:text-gray-300">
+            {text(
+              "Answer a short series of questions about your symptoms. Some questions may have additional follow-up questions.",
+              "Sagutin ang ilang maiikling tanong tungkol sa iyong mga sintomas. May ilang tanong na may karagdagang follow-up.",
+              "Tubaga ang mubo nga serye sa mga pangutana bahin sa imong mga sintomas. Ang ubang pangutana adunay dugang nga follow-up.",
+            )}
+          </p>
 
-                    </div>
-                  </div>
+          <div className="mt-6 rounded-2xl border border-gray-100 bg-gray-50 p-5 dark:border-dark-500 dark:bg-dark-300">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">
+                {text(
+                  "Assessment overview",
+                  "Pangkalahatang impormasyon",
+                  "Kinatibuk-ang impormasyon",
+                )}
+              </span>
 
-                  {/* Step 3 */}
-                  <div className="flex gap-3">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-100 text-xs                       font-bold text-red-600 dark:bg-red-950/40 dark:text-red-400">
-                      2
-                    </span>
-
-                    <div>
-                      <h4 className="text-xs font-semibold text-gray-900 dark:text-white">
-                        {language === "en"
-                          ? "Answer the follow-up questions"
-                          : language === "tl"
-                            ? "Sagutin ang mga karagdagang tanong"
-                            : "Tubaga ang mga dugang nga pangutana"}
-                      </h4>
-                    </div>
-                  </div>
-
-                  {/* Step 4 */}
-                  <div className="flex gap-3">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-100 text-xs                       font-bold text-red-600 dark:bg-red-950/40 dark:text-red-400">
-                      3
-                    </span>
-
-                    <div>
-                      <h4 className="text-xs font-semibold text-gray-900 dark:text-white">
-                        {language === "en"
-                          ? "View your preliminary assessment"
-                          : language === "tl"
-                            ? "Tingnan ang paunang pagsusuri"
-                            : "Tan-awa ang imong pasiuna nga assessment"}
-                      </h4>
-                    </div>
-                  </div>
-
-                </div>
-              </div>
-
-
-              {/* Disclaimer */}
-              <div className="mt-6 rounded-2xl border border-yellow-200 bg-gradient-to-r from-yellow-50 to-red-50 p-5 dark:border-yellow-900 dark:from-yellow-950/30 dark:to-red-950/20">
-                <div className="flex items-start gap-3">
-                  <span className="text-lg">⚠️</span>
-
-                  <p className="text-xs leading-6 text-yellow-800 dark:text-yellow-200">
-                    {language === "en"
-                      ? "This pre-diagnosis is for preliminary assessment only and does not replace evaluation by a qualified healthcare professional."
-                      : language === "tl"
-                        ? "Ang pre-diagnosis na ito ay para lamang sa paunang pagsusuri at hindi kapalit ng pagsusuri ng isang kwalipikadong healthcare professional."
-                        : "Kini nga pre-diagnosis para lamang sa pasiuna nga pagsusi ug dili mopuli sa pagtimbang-timbang sa usa ka kwalipikadong healthcare professional."}
-                  </p>
-                </div>
-              </div>
+              <span className="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                6 {text("questions", "tanong", "pangutana")}
+              </span>
             </div>
+
+            <p className="mt-3 text-sm leading-6 text-gray-600 dark:text-gray-300">
+              {text(
+                "You will answer questions about cough, fever, chest discomfort, fatigue, breathing symptoms, and other symptoms.",
+                "May mga tanong tungkol sa ubo, lagnat, pananakit ng dibdib, pagkapagod, sintomas sa paghinga, at iba pang sintomas.",
+                "Adunay mga pangutana bahin sa ubo, hilanat, kasakit sa dughan, kakapoy, sintomas sa pagginhawa, ug uban pang sintomas.",
+              )}
+            </p>
           </div>
-            {/* Symptom screening form */}
-            <div className="min-w-0">
-              <form
-                onSubmit={handleSubmit}
-                className="
-                  rounded-3xl border border-gray-200 bg-white
-                  p-7 shadow-sm transition duration-300 hover:shadow-lg
-                  dark:border-dark-500 dark:bg-dark-400 sm:p-8
-                "
+
+          <button
+            type="button"
+            onClick={() => {
+              setAnswers(startPrediagnosis().answers);
+              setCurrentStep("cough");
+              setResult(null);
+              setSymptoms("");
+              setAssessmentStarted(true);
+            }}
+            className="group mt-6 inline-flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-red-600 to-red-500 px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-red-500/20 transition duration-200 hover:-translate-y-0.5 hover:from-red-700 hover:to-red-600 hover:shadow-xl hover:shadow-red-500/25"
+          >
+            <span>🩺</span>
+            <span className="ml-2">
+              {text(
+                "Start assessment",
+                "Simulan ang pagsusuri",
+                "Sugdi ang assessment",
+              )}
+            </span>
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">
+              {text(
+                "Symptom screening",
+                "Pagsusuri ng sintomas",
+                "Pagsusi sa sintomas",
+              )}
+            </p>
+
+            <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+              {text("Question", "Tanong", "Pangutana")}{" "}
+              {currentQuestionNumber} / 6
+            </span>
+          </div>
+
+          <div className="mt-4 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-300">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-red-600 to-red-400 transition-all duration-300"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+
+          <div className="mt-7 min-h-[300px]">
+            <h1 className="text-2xl font-bold leading-snug text-gray-900 dark:text-white">
+              {currentQuestion.title}
+            </h1>
+
+            <p className="mt-3 text-sm leading-6 text-gray-600 dark:text-gray-300">
+              {currentQuestion.description}
+            </p>
+
+            {currentQuestion.content}
+          </div>
+
+          {isMultiSelect && (
+            <div className="mt-6 border-t border-gray-100 pt-5 dark:border-dark-500">
+              <button
+                type="button"
+                onClick={handleContinue}
+                className="inline-flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-red-600 to-red-500 px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-red-500/20 transition hover:-translate-y-0.5 hover:from-red-700 hover:to-red-600"
               >
-                {/* Form header */}
-                <div>
-                  <p className="text-sm font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">
-                    {language === "en"
-                      ? "Symptom screening"
-                      : language === "tl"
-                        ? "Pagsusuri ng sintomas"
-                        : "Pagsusi sa sintomas"}
-                  </p>
+                {currentStep === "otherSymptoms"
+                  ? text(
+                      "Complete assessment",
+                      "Tapusin ang pagsusuri",
+                      "Kompletoha ang assessment",
+                    )
+                  : text(
+                      "Continue",
+                      "Magpatuloy",
+                      "Padayon",
+                    )}
+                <span className="ml-2">→</span>
+              </button>
 
-                  <label
-                    htmlFor="symptoms"
-                    className="mt-2 block text-2xl font-bold text-gray-900 dark:text-white"
-                  >
-                    {language === "en"
-                      ? "Describe your symptoms"
-                      : language === "tl"
-                        ? "Ilarawan ang iyong mga sintomas"
-                        : "Ihulagway ang imong mga sintomas"}
-                  </label>
+              <p className="mt-3 text-center text-xs text-gray-500 dark:text-gray-400">
+                {text(
+                  "You may continue without selecting an option if none apply.",
+                  "Maaari kang magpatuloy kahit walang piliin kung wala sa mga ito ang nararanasan mo.",
+                  "Mahimo kang mopadayon bisan walay pilion kung wala niini ang imong nasinati.",
+                )}
+              </p>
+            </div>
+          )}
+        </>
+      )}
 
-                  <p className="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-300">
-                    {language === "en"
-                      ? "Tell us what you are experiencing. You may write in English, Tagalog, or Cebuano."
-                      : language === "tl"
-                        ? "Sabihin kung ano ang iyong nararanasan. Maaari kang magsulat sa English, Tagalog, o Cebuano."
-                        : "Isulti kung unsa ang imong nasinati. Mahimo kang mosulat sa English, Tagalog, o Cebuano."}
-                  </p>
-                </div>
+    </div>
 
-                {/* Textarea */}
-                <div className="relative mt-6">
-                  <textarea
-                    id="symptoms"
-                    name="symptoms"
-                    value={symptoms}
-                    onChange={(event) =>
-                      setSymptoms(event.target.value)
-                    }
-                    placeholder={
-                      language === "en"
-                        ? "Example: I have been coughing for one week with phlegm and I sometimes feel short of breath."
-                        : language === "tl"
-                          ? "Halimbawa: Isang linggo na akong inuubo at may plema at minsan ay nahihirapan akong huminga."
-                          : "Pananglitan: Usa na ka semana akong nag-ubo ug naay plema ug usahay lisod akong pagginhawa."
-                    }
-                    rows={7}
-                    className="
-                      w-full resize-none rounded-2xl border
-                      border-gray-200 bg-gray-50 px-5 py-4
-                      text-sm leading-6 text-gray-900 outline-none
-                      transition placeholder:text-gray-400
-                      hover:border-gray-300 focus:border-red-500
-                      focus:bg-white focus:ring-4 focus:ring-red-500/10
-                      dark:border-dark-500 dark:bg-dark-300
-                      dark:text-white dark:placeholder:text-gray-500
-                      dark:focus:bg-dark-300
-                    "
-                  />
+    {/* Fixed cancel button - stays outside the scrollable area */}
+    {assessmentStarted && (
+      <div className="shrink-0 border-t border-gray-100 pt-4 dark:border-dark-500">
+        <button
+          type="button"
+          onClick={resetAssessment}
+          className="w-full text-center text-xs font-medium text-gray-500 transition hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400"
+        >
+          {text(
+            "Cancel and start over",
+            "Kanselahin at magsimula muli",
+            "Kanselahon ug sugdan pag-usab",
+          )}
+        </button>
+      </div>
+    )}
 
-                  <p className="mt-2 text-xs leading-5 text-gray-500 dark:text-gray-400">
-                    {language === "en"
-                      ? "Please provide enough information for the system to evaluate your symptoms."
-                      : language === "tl"
-                        ? "Magbigay ng sapat na impormasyon upang masuri ng system ang iyong mga sintomas."
-                        : "Palihog paghatag og igo nga impormasyon aron masusi sa system ang imong mga sintomas."}
-                  </p>
-                </div>
+  </div>
+</div>
 
-                {/* Submit button */}
-                <button
-                  type="submit"
-                  disabled={loading || !symptoms.trim()}
-                  className="
-                    group mt-6 inline-flex w-full items-center
-                    justify-center rounded-xl bg-gradient-to-r
-                    from-red-600 to-red-500 px-7 py-3.5
-                    text-sm font-semibold text-white shadow-lg
-                    shadow-red-500/20 transition duration-200
-                    hover:-translate-y-0.5 hover:from-red-700
-                    hover:to-red-600 hover:shadow-xl
-                    hover:shadow-red-500/25 disabled:cursor-not-allowed
-                    disabled:opacity-50 disabled:hover:translate-y-0
-                  "
-                >
-                  {loading ? (
-                    <>
-                      <svg
-                        className="mr-2 h-5 w-5 animate-spin"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                      >
-                        <circle
-                          className="opacity-25"
-                          cx="12"
-                          cy="12"
-                          r="10"
-                          stroke="currentColor"
-                          strokeWidth="4"
-                        />
-
-                        <path
-                          className="opacity-75"
-                          fill="currentColor"
-                          d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z"
-                        />
-                      </svg>
-
-                      {language === "en"
-                        ? "Analyzing..."
-                        : language === "tl"
-                          ? "Sinusuri..."
-                          : "Gisusi..."}
-                    </>
-                  ) : (
-                    <>
-                      <span className="transition-transform duration-200 group-hover:scale-110">
-                        🩺
-                      </span>
-
-                      <span className="ml-2">
-                        {language === "en"
-                          ? "Submit Symptoms"
-                          : language === "tl"
-                            ? "I-submit ang mga Sintomas"
-                            : "I-submit ang mga Sintomas"}
-                      </span>
-                    </>
-                  )}
-                </button>
-              </form>
+                
+            
             </div>
           </div>
-        </div>
         </section>
 
         <Footer t={t} />
 
-        {/* Result / follow-up modal */}
-        {(result || currentQuestion) && (
+        {/* Assessment result modal */}
+        {result && (
           <PredictionResultModal
-            result={
-              result ?? {
-                success: true,
-                status: "insufficient",
-                can_predict: false,
-                prediction: null,
-                disease_match_score: 0,
-                message:
-                  "Additional information is needed before a pre-diagnosis result can be provided.",
-              }
-            }
+            result={result}
             language={language}
             symptoms={symptoms}
             onClose={closeResult}
-            followUpQuestion={currentQuestion}
-            questionState={questionState}
-            onFollowUpAnswer={handleFollowUpAnswer}
+            followUpQuestion={null}
+            questionState={null}
+            onFollowUpAnswer={() => {}}
           />
         )}
 
@@ -813,7 +1151,6 @@ export default function PreDiagnosisPage() {
                     stroke="currentColor"
                     strokeWidth="3"
                   />
-
                   <path
                     className="opacity-90"
                     fill="currentColor"
@@ -823,19 +1160,19 @@ export default function PreDiagnosisPage() {
               </div>
 
               <h2 className="mt-5 text-xl font-bold text-gray-900 dark:text-white">
-                {language === "en"
-                  ? "Analyzing your symptoms..."
-                  : language === "tl"
-                    ? "Sinusuri ang iyong mga sintomas..."
-                    : "Gisusi ang imong mga sintomas..."}
+                {text(
+                  "Analyzing your symptoms...",
+                  "Sinusuri ang iyong mga sintomas...",
+                  "Gisusi ang imong mga sintomas...",
+                )}
               </h2>
 
               <p className="mt-2 text-sm text-gray-500 dark:text-gray-300">
-                {language === "en"
-                  ? "Please wait while PulmoCare evaluates the information you provided."
-                  : language === "tl"
-                    ? "Mangyaring maghintay habang sinusuri ng PulmoCare ang impormasyong iyong ibinigay."
-                    : "Palihug hulat samtang gisusi sa PulmoCare ang impormasyon nga imong gihatag."}
+                {text(
+                  "Please wait while PulmoCare evaluates the information you provided.",
+                  "Mangyaring maghintay habang sinusuri ng PulmoCare ang impormasyong iyong ibinigay.",
+                  "Palihug hulat samtang gisusi sa PulmoCare ang impormasyon nga imong gihatag.",
+                )}
               </p>
 
               <div className="mx-auto mt-6 h-1.5 w-32 overflow-hidden rounded-full bg-gray-200 dark:bg-dark-500">

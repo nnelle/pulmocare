@@ -1,3 +1,4 @@
+
 import type { SymptomId } from "./symptoms";
 
 export type DiseaseName =
@@ -20,7 +21,6 @@ export const DISEASE_PROFILES: Record<
     name: "tuberculosis",
     displayName: "Tuberculosis",
     symptoms: {
-    
       cough_2_weeks_or_more: 4,
       coughing_blood: 35,
       night_sweats: 3,
@@ -36,8 +36,7 @@ export const DISEASE_PROFILES: Record<
     name: "pneumonia",
     displayName: "Pneumonia",
     symptoms: {
-      
-      cough_more_than_one_week: 5,
+      cough_one_week_or_more: 5,
       phlegm: 4,
       high_fever: 7,
       chills: 4,
@@ -52,8 +51,7 @@ export const DISEASE_PROFILES: Record<
     name: "acute_bronchitis",
     displayName: "Acute Bronchitis",
     symptoms: {
-      
-      cough_more_than_one_week: 6,
+      cough_one_week_or_more: 6,
       phlegm: 4,
       wheezing: 8,
       mild_fever: 5,
@@ -62,14 +60,12 @@ export const DISEASE_PROFILES: Record<
     },
   },
 
-
-
   influenza: {
     name: "influenza",
     displayName: "Influenza",
     symptoms: {
       sudden_onset: 5,
-      mild_fever: 4,     
+      mild_fever: 4,
       sore_throat: 6,
       runny_or_stuffy_nose: 7,
       body_aches: 4,

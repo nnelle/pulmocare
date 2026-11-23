@@ -33,12 +33,7 @@ const translations = {
   ceb,
 };
 
-
-function ArrowRight({
-  className = "",
-}: {
-  className?: string;
-}) {
+function ArrowRight({ className = "" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -54,11 +49,7 @@ function ArrowRight({
   );
 }
 
-function ArrowUpRight({
-  className = "",
-}: {
-  className?: string;
-}) {
+function ArrowUpRight({ className = "" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -74,11 +65,7 @@ function ArrowUpRight({
   );
 }
 
-function CalendarIcon({
-  className = "",
-}: {
-  className?: string;
-}) {
+function CalendarIcon({ className = "" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -102,11 +89,7 @@ function CalendarIcon({
   );
 }
 
-function ClipboardIcon({
-  className = "",
-}: {
-  className?: string;
-}) {
+function ClipboardIcon({ className = "" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -125,11 +108,7 @@ function ClipboardIcon({
   );
 }
 
-function UserIcon({
-  className = "",
-}: {
-  className?: string;
-}) {
+function UserIcon({ className = "" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -145,11 +124,7 @@ function UserIcon({
   );
 }
 
-function HeartIcon({
-  className = "",
-}: {
-  className?: string;
-}) {
+function HeartIcon({ className = "" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -186,18 +161,16 @@ function ServiceIcon({
   return <UserIcon className={className} />;
 }
 
-export default function HomeContent({
-  user,
-}: HomeContentProps) {
+export default function HomeContent({ user }: HomeContentProps) {
   const router = useRouter();
 
   const [language, setLanguage] = useState<Language>("en");
-  const [showPatientTypeModal, setShowPatientTypeModal] =
-    useState(false);
+  const [showPatientTypeModal, setShowPatientTypeModal] = useState(false);
 
   useEffect(() => {
-    const savedLanguage =
-      Cookies.get("pulmocare-language") as Language | undefined;
+    const savedLanguage = Cookies.get("pulmocare-language") as
+      | Language
+      | undefined;
 
     if (
       savedLanguage === "en" ||
@@ -208,8 +181,9 @@ export default function HomeContent({
     }
 
     const handleLanguageChange = () => {
-      const updatedLanguage =
-        Cookies.get("pulmocare-language") as Language | undefined;
+      const updatedLanguage = Cookies.get("pulmocare-language") as
+        | Language
+        | undefined;
 
       if (
         updatedLanguage === "en" ||
@@ -220,73 +194,58 @@ export default function HomeContent({
       }
     };
 
-    window.addEventListener(
-      "pulmocare-language-change",
-      handleLanguageChange
-    );
+    window.addEventListener("pulmocare-language-change", handleLanguageChange);
 
     return () => {
       window.removeEventListener(
         "pulmocare-language-change",
-        handleLanguageChange
+        handleLanguageChange,
       );
     };
   }, []);
 
   const t = translations[language] as any;
-  
 
-  const handlePatientTypeSelect = (
-    patientType: "self" | "other"
-  ) => {
+  const handlePatientTypeSelect = (patientType: "self" | "other") => {
     setShowPatientTypeModal(false);
 
-    router.push(
-      `/appointment/patient-information?patientType=${patientType}`
-    );
+    router.push(`/appointment/patient-information?patientType=${patientType}`);
   };
 
-  const firstName =
-    user?.name?.trim()?.split(/\s+/)[0] || "there";
+  const firstName = user?.name?.trim()?.split(/\s+/)[0] || "there";
 
   const services = [
-  {
-    title:
-      t?.home?.services?.appointment ||
-      "Clinic Appointment",
-    description:
-      t?.home?.services?.appointmentDescription ||
-      "Schedule a visit with our healthcare team.",
-    type: "appointment",
-    color: "#D94A45",
-    iconClass:
-      "bg-[#FFF4F3] text-[#D94A45] dark:bg-red-950/30 dark:text-red-400",
-  },
-  {
-    title:
-      t?.home?.services?.teleconsultation ||
-      "Teleconsultation",
-    description:
-      t?.home?.services?.teleconsultationDescription ||
-      "Talk with a healthcare professional remotely.",
-    type: "teleconsultation",
-    color: "#3F82B5",
-    iconClass:
-      "bg-[#F0F7FC] text-[#3F82B5] dark:bg-blue-950/30 dark:text-blue-400",
-  },
-  {
-    title:
-      t?.home?.services?.records ||
-      "Health Information",
-    description:
-      t?.home?.services?.recordsDescription ||
-      "Keep your personal healthcare information organized.",
-    type: "records",
-    color: "#687178",
-    iconClass:
-      "bg-[#F3F4F5] text-[#687178] dark:bg-dark-300 dark:text-gray-400",
-  },
-];
+    {
+      title: t?.home?.services?.appointment || "Clinic Appointment",
+      description:
+        t?.home?.services?.appointmentDescription ||
+        "Schedule a visit with our healthcare team.",
+      type: "appointment",
+      color: "#D94A45",
+      iconClass:
+        "bg-[#FFF4F3] text-[#D94A45] dark:bg-red-950/30 dark:text-red-400",
+    },
+    {
+      title: t?.home?.services?.teleconsultation || "Teleconsultation",
+      description:
+        t?.home?.services?.teleconsultationDescription ||
+        "Talk with a healthcare professional remotely.",
+      type: "teleconsultation",
+      color: "#3F82B5",
+      iconClass:
+        "bg-[#F0F7FC] text-[#3F82B5] dark:bg-blue-950/30 dark:text-blue-400",
+    },
+    {
+      title: t?.home?.services?.records || "Health Information",
+      description:
+        t?.home?.services?.recordsDescription ||
+        "Keep your personal healthcare information organized.",
+      type: "records",
+      color: "#687178",
+      iconClass:
+        "bg-[#F3F4F5] text-[#687178] dark:bg-dark-300 dark:text-gray-400",
+    },
+  ];
 
   return (
     <div className="pulmocare-background">
@@ -314,10 +273,7 @@ export default function HomeContent({
 
               <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#27313A] dark:text-white sm:mt-3 sm:text-4xl lg:text-5xl">
                 {t?.home?.greeting
-                  ? t.home.greeting.replace(
-                      "{name}",
-                      firstName
-                    )
+                  ? t.home.greeting.replace("{name}", firstName)
                   : `Hello, ${firstName}.`}
               </h1>
 
@@ -336,13 +292,11 @@ export default function HomeContent({
           <div className="mx-auto max-w-7xl">
             <div className="mb-4 sm:mb-5">
               <h2 className="text-lg font-bold text-[#27313A] dark:text-white sm:text-xl">
-                {t?.home?.whatWouldYouLikeToDo ||
-                  "What would you like to do?"}
+                {t?.home?.whatWouldYouLikeToDo || "What would you like to do?"}
               </h2>
 
               <p className="mt-1 text-xs text-[#687178] sm:text-sm">
-                {t?.home?.chooseAction ||
-                  "Choose an option to get started."}
+                {t?.home?.chooseAction || "Choose an option to get started."}
               </p>
             </div>
 
@@ -367,13 +321,11 @@ export default function HomeContent({
 
                   <div className="mt-5 sm:mt-7">
                     <p className="text-xs font-semibold uppercase tracking-wider text-[#B53D39] sm:text-sm">
-                      {t?.home?.preDiagnosisLabel ||
-                        "Symptom Check"}
+                      {t?.home?.preDiagnosisLabel || "Symptom Check"}
                     </p>
 
                     <h3 className="mt-1.5 text-xl font-bold text-[#27313A] dark:text-white sm:mt-2 sm:text-2xl">
-                      {t?.home?.preDiagnosisTitle ||
-                        "Check your symptoms"}
+                      {t?.home?.preDiagnosisTitle || "Check your symptoms"}
                     </h3>
 
                     <p className="mt-2 max-w-lg text-xs leading-5 text-[#687178] dark:text-gray-300 sm:mt-3 sm:text-sm sm:leading-6">
@@ -383,8 +335,7 @@ export default function HomeContent({
                   </div>
 
                   <div className="mt-5 flex items-center gap-2 text-xs font-semibold text-[#D94A45] sm:mt-7 sm:text-sm">
-                    {t?.home?.startCheck ||
-                      "Start symptom check"}
+                    {t?.home?.startCheck || "Start symptom check"}
 
                     <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
                   </div>
@@ -412,13 +363,11 @@ export default function HomeContent({
 
                   <div className="mt-5 sm:mt-7">
                     <p className="text-xs font-semibold uppercase tracking-wider text-[#3F82B5] sm:text-sm">
-                      {t?.home?.appointmentLabel ||
-                        "Healthcare Visit"}
+                      {t?.home?.appointmentLabel || "Healthcare Visit"}
                     </p>
 
                     <h3 className="mt-1.5 text-xl font-bold text-[#27313A] dark:text-white sm:mt-2 sm:text-2xl">
-                      {t?.home?.appointmentTitle ||
-                        "Book an appointment"}
+                      {t?.home?.appointmentTitle || "Book an appointment"}
                     </h3>
 
                     <p className="mt-2 max-w-lg text-xs leading-5 text-[#687178] dark:text-gray-300 sm:mt-3 sm:text-sm sm:leading-6">
@@ -428,8 +377,7 @@ export default function HomeContent({
                   </div>
 
                   <div className="mt-5 flex items-center gap-2 text-xs font-semibold text-[#3F82B5] sm:mt-7 sm:text-sm">
-                    {t?.home?.bookAppointment ||
-                      "Book an appointment"}
+                    {t?.home?.bookAppointment || "Book an appointment"}
 
                     <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
                   </div>
@@ -454,8 +402,7 @@ export default function HomeContent({
                   </div>
 
                   <h2 className="mt-4 text-xl font-bold text-[#27313A] dark:text-white sm:mt-5 sm:text-2xl">
-                    {t?.home?.careAtAGlance ||
-                      "Your care at a glance"}
+                    {t?.home?.careAtAGlance || "Your care at a glance"}
                   </h2>
 
                   <p className="mt-2 max-w-md text-xs leading-5 text-[#687178] dark:text-gray-300 sm:text-sm sm:leading-6">
@@ -473,8 +420,7 @@ export default function HomeContent({
 
                     <div className="min-w-0">
                       <h3 className="font-semibold text-[#27313A] sm:mt-4">
-                        {t?.home?.symptomCheck ||
-                          "Symptom Check"}
+                        {t?.home?.symptomCheck || "Symptom Check"}
                       </h3>
 
                       <p className="mt-0.5 text-xs leading-5 text-[#687178]">
@@ -492,8 +438,7 @@ export default function HomeContent({
 
                     <div className="min-w-0">
                       <h3 className="font-semibold text-[#27313A] dark:text-white sm:mt-4">
-                        {t?.home?.appointments ||
-                          "Appointments"}
+                        {t?.home?.appointments || "Appointments"}
                       </h3>
 
                       <p className="mt-0.5 text-xs leading-5 text-[#687178] dark:text-gray-300">
@@ -511,8 +456,7 @@ export default function HomeContent({
 
                     <div className="min-w-0">
                       <h3 className="font-semibold text-[#27313A] dark:text-white sm:mt-4">
-                        {t?.home?.healthProfile ||
-                          "Health Profile"}
+                        {t?.home?.healthProfile || "Health Profile"}
                       </h3>
 
                       <p className="mt-0.5 text-xs leading-5 text-[#687178] dark:text-gray-300">
@@ -534,7 +478,7 @@ export default function HomeContent({
           <div className="mx-auto max-w-7xl">
             <div className="grid overflow-hidden rounded-3xl border border-[#E2E5E7] bg-white shadow-sm dark:border-dark-500 dark:bg-dark-400 lg:grid-cols-2">
               {/* IMAGE */}
-             <div className="relative h-[220px] overflow-hidden bg-[#EDF3F6] dark:bg-dark-300 sm:h-[320px] lg:h-auto">
+              <div className="relative h-[220px] overflow-hidden bg-[#EDF3F6] dark:bg-dark-300 sm:h-[320px] lg:h-auto">
                 <Image
                   src="/assets/images/home.png"
                   alt="PulmoCare healthcare"
@@ -550,8 +494,7 @@ export default function HomeContent({
                   <span className="h-1.5 w-1.5 rounded-full bg-[#E4B83D] sm:h-2 sm:w-2" />
                   <span className="h-1.5 w-1.5 rounded-full bg-[#3F82B5] sm:h-2 sm:w-2" />
 
-                  {t?.home?.careYouCanTrust ||
-                    "Care you can trust"}
+                  {t?.home?.careYouCanTrust || "Care you can trust"}
                 </div>
               </div>
 
@@ -620,8 +563,7 @@ export default function HomeContent({
 
                     <div className="min-w-0">
                       <h3 className="text-sm font-semibold text-[#27313A] sm:text-base">
-                        {t?.home?.stepThreeTitle ||
-                          "Take the next step"}
+                        {t?.home?.stepThreeTitle || "Take the next step"}
                       </h3>
 
                       <p className="mt-1 text-xs leading-5 text-[#687178] sm:text-sm sm:leading-6">
@@ -643,8 +585,7 @@ export default function HomeContent({
           <div className="mx-auto max-w-7xl">
             <div className="mb-5 sm:mb-6">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#3F82B5] sm:text-sm">
-                {t?.home?.servicesLabel ||
-                  "Healthcare services"}
+                {t?.home?.servicesLabel || "Healthcare services"}
               </p>
 
               <h2 className="mt-1.5 text-xl font-bold text-[#27313A] dark:text-white sm:mt-2 sm:text-3xl">
@@ -667,10 +608,7 @@ export default function HomeContent({
                   <div
                     className={`flex h-10 w-10 items-center justify-center rounded-xl sm:h-11 sm:w-11 sm:rounded-2xl ${service.iconClass}`}
                   >
-                    <ServiceIcon
-                      type={service.type}
-                      className="h-5 w-5"
-                    />
+                    <ServiceIcon type={service.type} className="h-5 w-5" />
                   </div>
 
                   <h3 className="mt-3 font-semibold text-[#27313A] dark:text-white sm:mt-5">
