@@ -1,3 +1,4 @@
+
 import type { Metadata } from "next";
 import {
   Plus_Jakarta_Sans,
@@ -21,9 +22,73 @@ const notoSans = Noto_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Naval Doctors HCI",
+  metadataBase: new URL("https://navaldoctors.vercel.app"),
+
+  title: {
+    default: "Naval Doctors Healthcare Services | Naval, Biliran",
+    template: "%s | Naval Doctors",
+  },
+
   description:
-    "A web application for pre-diagnosis of pulmonary infection and patient appointment scheduling.",
+    "Naval Doctors Healthcare Services provides healthcare services and patient appointment scheduling in Naval, Biliran, Philippines. Explore our services and PulmoCare respiratory symptom assessment.",
+
+  applicationName: "Naval Doctors Healthcare Services",
+
+  keywords: [
+    "Naval Doctors",
+    "Naval Doctors Healthcare Services",
+    "Naval Doctors Philippines",
+    "Naval Biliran healthcare",
+    "medical clinic in Naval Biliran",
+    "healthcare services in Biliran",
+    "doctor in Naval Biliran",
+    "PulmoCare",
+    "pulmonary infection assessment",
+    "respiratory symptom assessment",
+    "patient appointment scheduling",
+  ],
+
+  authors: [
+    {
+      name: "Naval Doctors Healthcare Services",
+    },
+  ],
+
+  creator: "Naval Doctors Healthcare Services",
+  publisher: "Naval Doctors Healthcare Services",
+
+  alternates: {
+    canonical: "/",
+  },
+
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
+
+  openGraph: {
+    type: "website",
+    locale: "en_PH",
+    url: "https://navaldoctors.vercel.app/",
+    siteName: "Naval Doctors Healthcare Services",
+    title: "Naval Doctors Healthcare Services | Naval, Biliran",
+    description:
+      "Explore healthcare services, patient appointment scheduling, and PulmoCare respiratory symptom assessment.",
+  },
+
+  twitter: {
+    card: "summary_large_image",
+    title: "Naval Doctors Healthcare Services",
+    description:
+      "Healthcare services and PulmoCare respiratory symptom assessment in Naval, Biliran, Philippines.",
+  },
 };
 
 export default function RootLayout({
@@ -47,7 +112,6 @@ export default function RootLayout({
           notoSans.variable
         )}
       >
-       
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
