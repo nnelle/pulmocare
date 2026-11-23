@@ -1127,9 +1127,6 @@ export default function PreDiagnosisPage() {
             language={language}
             symptoms={symptoms}
             onClose={closeResult}
-            followUpQuestion={null}
-            questionState={null}
-            onFollowUpAnswer={() => {}}
           />
         )}
 
