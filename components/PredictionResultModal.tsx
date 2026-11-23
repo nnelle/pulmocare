@@ -2,12 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { savePredictionResult } from "@/lib/actions/auth.actions";
-import {
-  getQuestionText,
-  type FollowUpQuestion,
-  type QuestionAnswer,
-  type QuestionState,
-} from "@/lib/prediagnosis/questions";
+
 
 type Language = "en" | "tl" | "ceb";
 
