@@ -1691,53 +1691,16 @@ useEffect(() => {
                   {/* ALLERGIES */}
                   <div className="mb-6">
                     <label className={labelClass}>Allergies</label>
-
-                    <div className="space-y-3">
-                     
-
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        {allergyOptions.map((allergy) => (
-                          <label
-                            key={allergy}
-                            className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 p-3 text-sm text-gray-700 dark:border-gray-700 dark:text-gray-300"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={allergySelections.includes(allergy)}
-                              onChange={(e) => {
-                                setAllergySelections((previous) => {
-                                  const withoutNka = previous.filter(
-                                    (item) => item !== "No Known Allergies",
-                                  );
-
-                                  return e.target.checked
-                                    ? [...withoutNka, allergy]
-                                    : withoutNka.filter((item) => item !== allergy);
-                                });
-                              }}
-                              className="h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-500"
-                            />
-                            {allergy}
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-
-                    {(allergySelections.some(
-                      (item) => item !== "No Known Allergies",
-                    ) ||
-                      allergyDetails.trim() !== "") && (
-                      <div className="mt-3">
-                        <label className={labelClass}>Allergy Details</label>
-                        <textarea
-                          value={allergyDetails}
-                          onChange={(e) => setAllergyDetails(e.target.value)}
-                          placeholder="Specify the allergen and any known reaction..."
-                          className={textareaClass}
-                          rows={3}
-                        />
-                      </div>
-                    )}
+                    <textarea
+                      value={allergyDetails}
+                      onChange={(e) => setAllergyDetails(e.target.value)}
+                      placeholder="Example: Penicillin - skin rash; Seafood - difficulty breathing. Type 'N/A' if no known allergies."
+                      className={textareaClass}
+                      rows={3}
+                    />
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      List any known allergies and the reactions experienced. If no known allergies Type "N/A".
+                    </p>
                   </div>
 
                   {/* CURRENT MEDICATIONS */}
@@ -1790,42 +1753,16 @@ useEffect(() => {
                   {/* FAMILY MEDICAL HISTORY */}
                   <div className="mb-6">
                     <label className={labelClass}>Family Medical History</label>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      {familyHistoryOptions.map((condition) => (
-                        <label
-                          key={condition}
-                          className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 p-3 text-sm text-gray-700 dark:border-gray-700 dark:text-gray-300"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={familyHistorySelections.includes(condition)}
-                            onChange={(e) => {
-                              setFamilyHistorySelections((previous) =>
-                                e.target.checked
-                                  ? [...previous, condition]
-                                  : previous.filter((item) => item !== condition),
-                              );
-                            }}
-                            className="h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-500"
-                          />
-                          {condition}
-                        </label>
-                      ))}
-                    </div>
-
-                    {(familyHistorySelections.length > 0 ||
-                      familyHistoryDetails.trim() !== "") && (
-                      <div className="mt-3">
-                        <label className={labelClass}>Family History Details</label>
-                        <textarea
-                          value={familyHistoryDetails}
-                          onChange={(e) => setFamilyHistoryDetails(e.target.value)}
-                          placeholder="Specify the family member and relevant medical condition..."
-                          className={textareaClass}
-                          rows={3}
-                        />
-                      </div>
-                    )}
+                    <textarea
+                      value={familyHistoryDetails}
+                      onChange={(e) => setFamilyHistoryDetails(e.target.value)}
+                      placeholder="Example: Father - Hypertension; Mother - Diabetes; Grandparent - Heart Disease. Type 'N/A' if none."
+                      className={textareaClass}
+                      rows={3}
+                    />
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      List relevant medical conditions among your family members and specify their relationship to you. If none, enter N/A.
+                    </p>
                   </div>
 
                   {/* ADDITIONAL INFORMATION */}
