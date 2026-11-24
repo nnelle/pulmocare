@@ -25,6 +25,7 @@ import {
 import Navbar from "./navbar";
 import PatientTopbar from "./PatientTopbar";
 import Footer from "./Footer";
+import React from "react";
 
 type Language = "en" | "tl" | "ceb";
 
@@ -112,7 +113,6 @@ const translations = {
     married: "Married",
     widowed: "Widowed",
     separated: "Separated",
-    divorced: "Divorced",
 
     none: "None",
 
@@ -406,6 +406,120 @@ const textareaClass =
 const labelClass =
   "mb-2 block text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400";
 
+
+const medicalConditionOptions = [
+  "Asthma",
+  "Tuberculosis (TB)",
+  "Chronic Obstructive Pulmonary Disease (COPD)",
+  "Hypertension",
+  "Diabetes",
+  "Heart Disease",
+  "Previous Pneumonia",
+  "Chronic Respiratory Disease",
+  "Kidney Disease",
+  "Liver Disease",
+  "Cancer",
+];
+
+const allergyOptions = [
+  "Medication Allergy",
+  "Food Allergy",
+  "Environmental Allergy",
+  "Latex Allergy",
+];
+
+const familyHistoryOptions = [
+  "Asthma",
+  "Tuberculosis (TB)",
+  "Hypertension",
+  "Diabetes",
+  "Heart Disease",
+  "Cancer",
+  "Chronic Respiratory Disease",
+];
+
+// Reads both the new structured format and old plain-text records.
+const parseStructuredHistory = (value: string) => {
+  if (!value) {
+    return { selections: [] as string[], details: "" };
+  }
+
+  const selectionsMatch = value.match(/^Selections:\s*(.*)$/m);
+  const detailsMatch = value.match(/^Details:\s*([\s\S]*)$/m);
+
+  if (!selectionsMatch) {
+    return {
+      selections: [] as string[],
+      details: value,
+    };
+  }
+
+  return {
+    selections: selectionsMatch[1]
+      .split(";")
+      .map((item) => item.trim())
+      .filter(Boolean),
+    details: detailsMatch?.[1]?.trim() || "",
+  };
+};
+
+const formatStructuredHistory = (
+  selections: string[],
+  details: string,
+) => {
+  const selectedText = selections.join("; ");
+  const cleanDetails = details.trim();
+
+  if (!selectedText && !cleanDetails) return "";
+
+  return [
+    `Selections: ${selectedText}`,
+    cleanDetails ? `Details: ${cleanDetails}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+};
+
+// Supports both old free-text hospitalization records and new Yes/No values.
+const parseHospitalization = (value: string) => {
+  if (!value) {
+    return { answer: "", details: "" };
+  }
+
+  if (value.trim().toLowerCase() === "no") {
+    return { answer: "No", details: "" };
+  }
+
+  if (value.trim().toLowerCase().startsWith("yes")) {
+    return {
+      answer: "Yes",
+      details: value
+        .replace(/^yes\s*/i, "")
+        .replace(/^details:\s*/i, "")
+        .trim(),
+    };
+  }
+
+  return {
+    answer: "Yes",
+    details: value,
+  };
+};
+
+const formatHospitalization = (
+  answer: string,
+  details: string,
+) => {
+  if (answer === "No") return "No";
+  if (answer === "Yes") {
+    return details.trim()
+      ? `Yes\nDetails: ${details.trim()}`
+      : "Yes";
+  }
+  return "";
+};
+
+
 const PatientInformationForm = ({
   user,
   profile,
@@ -538,33 +652,70 @@ const PatientInformationForm = ({
     patientType === "self" ? profile?.insurance || "" : "",
   );
 
+
+type InsuranceCategory =
+  | "government"
+  | "private_hmo"
+  | "private_insurance"
+  | "none"
+  | "other";
+
+const getInsuranceCategory = (value: string): InsuranceCategory => {
+  if (value.startsWith("PhilHealth")) return "government";
+
+  if (
+    ["Maxicare", "Intellicare", "Medicard", "PhilCare", "iCare", "Avega"].includes(value) ||
+    value.startsWith("Other HMO:")
+  ) {
+    return "private_hmo";
+  }
+
+  if (
+    ["Pacific Cross", "Manulife", "Sun Life"].includes(value) ||
+    value.startsWith("Other Private Insurance:")
+  ) {
+    return "private_insurance";
+  }
+
+  if (value === "No Insurance / Self-Pay") return "none";
+
+  return value ? "other" : "government";
+};
+
+const [insuranceCategory, setInsuranceCategory] =
+  useState<InsuranceCategory>(() =>
+    getInsuranceCategory(
+      patientType === "self" ? profile?.insurance || "" : "",
+    ),
+  );
+
+const [insuranceOther, setInsuranceOther] = useState("");
+
+
   // =====================================================
   // MEDICAL HISTORY
   // =====================================================
 
-  const [conditions, setConditions] = useState(
-    patientType === "self" ? profile?.conditions || "" : "",
-  );
+  const [conditionSelections, setConditionSelections] = useState<string[]>([]);
+  const [conditionDetails, setConditionDetails] = useState("");
 
-  const [allergies, setAllergies] = useState(
-    patientType === "self" ? profile?.allergies || "" : "",
-  );
+  const [allergySelections, setAllergySelections] = useState<string[]>([]);
+  const [allergyDetails, setAllergyDetails] = useState("");
 
   const [medications, setMedications] = useState(
     patientType === "self" ? profile?.medications || "" : "",
   );
 
-  const [previousHospitalization, setPreviousHospitalization] = useState(
-    patientType === "self" ? profile?.previousHospitalization || "" : "",
-  );
+  const [hospitalizationAnswer, setHospitalizationAnswer] = useState("");
+  const [hospitalizationDetails, setHospitalizationDetails] = useState("");
 
-  const [familyMedicationHistory, setFamilyMedicationHistory] = useState(
-    patientType === "self" ? profile?.familyMedicationHistory || "" : "",
-  );
+  const [familyHistorySelections, setFamilyHistorySelections] = useState<string[]>([]);
+  const [familyHistoryDetails, setFamilyHistoryDetails] = useState("");
 
   const [additionalInformation, setAdditionalInformation] = useState(
     patientType === "self" ? profile?.additionalInformation || "" : "",
   );
+
 
   // =====================================================
   // CONSENT
@@ -588,81 +739,164 @@ const PatientInformationForm = ({
   // SYNC FORM WHEN APPOINTMENT TYPE CHANGES
   // =====================================================
 
-  useEffect(() => {
-    if (patientType === "self") {
-      // Load the logged-in user's saved information
-      setFirstName(profile?.firstName || "");
-      setMiddleName(profile?.middleName || "");
-      setLastName(profile?.lastName || "");
-      setSuffix(profile?.suffix || "");
-      setPhone(profile?.phone || "");
-      setDateOfBirth(profile?.dateOfBirth || "");
-      setGender(profile?.gender || "");
-      setCivilStatus(profile?.civilStatus || "");
-      setNationality(profile?.nationality || "");
-      setAddress(profile?.address || "");
+  
+useEffect(() => {
+  if (patientType === "self") {
+    // =========================================
+    // LOAD PERSONAL INFORMATION
+    // =========================================
+    setFirstName(profile?.firstName || "");
+    setMiddleName(profile?.middleName || "");
+    setLastName(profile?.lastName || "");
+    setSuffix(profile?.suffix || "");
+    setPhone(profile?.phone || "");
+    setDateOfBirth(profile?.dateOfBirth || "");
+    setGender(profile?.gender || "");
+    setCivilStatus(profile?.civilStatus || "");
+    setNationality(profile?.nationality || "");
+    setAddress(profile?.address || "");
 
-      setEmergencyContactName(profile?.emergencyContactName || "");
+    // =========================================
+    // LOAD EMERGENCY CONTACT
+    // =========================================
+    setEmergencyContactName(profile?.emergencyContactName || "");
+    setEmergencyContactRelationship(
+      profile?.emergencyContactRelationship || "",
+    );
+    setEmergencyContactPhone(profile?.emergencyContactPhone || "");
 
-      setEmergencyContactRelationship(
-        profile?.emergencyContactRelationship || "",
-      );
+    // =========================================
+    // LOAD INSURANCE
+    // =========================================
+    setInsurance(profile?.insurance || "");
+    setInsuranceCategory(
+      getInsuranceCategory(profile?.insurance || ""),
+    );
+    setInsuranceOther("");
 
-      setEmergencyContactPhone(profile?.emergencyContactPhone || "");
+    // =========================================
+    // LOAD MEDICAL CONDITIONS
+    // =========================================
+    const savedConditions = parseStructuredHistory(
+      profile?.conditions || "",
+    );
 
-      setInsurance(profile?.insurance || "");
+    setConditionSelections(savedConditions.selections);
+    setConditionDetails(savedConditions.details);
 
-      setConditions(profile?.conditions || "");
-      setAllergies(profile?.allergies || "");
-      setMedications(profile?.medications || "");
+    // =========================================
+    // LOAD ALLERGIES
+    // =========================================
+    const savedAllergies = parseStructuredHistory(
+      profile?.allergies || "",
+    );
 
-      setPreviousHospitalization(profile?.previousHospitalization || "");
+    setAllergySelections(savedAllergies.selections);
+    setAllergyDetails(savedAllergies.details);
 
-      setFamilyMedicationHistory(profile?.familyMedicationHistory || "");
+    // =========================================
+    // LOAD CURRENT MEDICATIONS
+    // =========================================
+    setMedications(profile?.medications || "");
 
-      setAdditionalInformation(profile?.additionalInformation || "");
+    // =========================================
+    // LOAD PREVIOUS HOSPITALIZATION
+    // =========================================
+    const savedHospitalization = parseHospitalization(
+      profile?.previousHospitalization || "",
+    );
 
-      setPrivacyConsent(profile?.privacyConsent || false);
+    setHospitalizationAnswer(savedHospitalization.answer);
+    setHospitalizationDetails(savedHospitalization.details);
 
-      setHealthInformationConsent(profile?.healthInformationConsent || false);
+    // =========================================
+    // LOAD FAMILY MEDICAL HISTORY
+    // =========================================
+    const savedFamilyHistory = parseStructuredHistory(
+      profile?.familyMedicationHistory || "",
+    );
 
-      setInformationAccuracy(profile?.informationAccuracy || false);
+    setFamilyHistorySelections(savedFamilyHistory.selections);
+    setFamilyHistoryDetails(savedFamilyHistory.details);
 
-      // Relationship is only needed for someone else
-      setRelationshipToAccount("");
-    } else {
-      // Clear the form when scheduling for someone else
-      setFirstName("");
-      setMiddleName("");
-      setLastName("");
-      setSuffix("");
-      setPhone("");
-      setDateOfBirth("");
-      setGender("");
-      setCivilStatus("");
-      setNationality("");
-      setAddress("");
+    // =========================================
+    // LOAD ADDITIONAL INFORMATION
+    // =========================================
+    setAdditionalInformation(profile?.additionalInformation || "");
 
-      setRelationshipToAccount("");
+    // =========================================
+    // LOAD CONSENTS
+    // =========================================
+    setPrivacyConsent(profile?.privacyConsent || false);
+    setHealthInformationConsent(
+      profile?.healthInformationConsent || false,
+    );
+    setInformationAccuracy(profile?.informationAccuracy || false);
 
-      setEmergencyContactName("");
-      setEmergencyContactRelationship("");
-      setEmergencyContactPhone("");
+    // Relationship is only needed for someone else.
+    setRelationshipToAccount("");
+  } else {
+    // =========================================
+    // CLEAR PERSONAL INFORMATION
+    // =========================================
+    setFirstName("");
+    setMiddleName("");
+    setLastName("");
+    setSuffix("");
+    setPhone("");
+    setDateOfBirth("");
+    setGender("");
+    setCivilStatus("");
+    setNationality("");
+    setAddress("");
 
-      setInsurance("");
+    // =========================================
+    // CLEAR RELATIONSHIP
+    // =========================================
+    setRelationshipToAccount("");
 
-      setConditions("");
-      setAllergies("");
-      setMedications("");
-      setPreviousHospitalization("");
-      setFamilyMedicationHistory("");
-      setAdditionalInformation("");
+    // =========================================
+    // CLEAR EMERGENCY CONTACT
+    // =========================================
+    setEmergencyContactName("");
+    setEmergencyContactRelationship("");
+    setEmergencyContactPhone("");
 
-      setPrivacyConsent(false);
-      setHealthInformationConsent(false);
-      setInformationAccuracy(false);
-    }
-  }, [patientType, profile]);
+    // =========================================
+    // CLEAR INSURANCE
+    // =========================================
+    setInsurance("");
+    setInsuranceCategory("government");
+    setInsuranceOther("");
+
+    // =========================================
+    // CLEAR MEDICAL HISTORY
+    // =========================================
+    setConditionSelections([]);
+    setConditionDetails("");
+
+    setAllergySelections([]);
+    setAllergyDetails("");
+
+    setMedications("");
+
+    setHospitalizationAnswer("");
+    setHospitalizationDetails("");
+
+    setFamilyHistorySelections([]);
+    setFamilyHistoryDetails("");
+
+    setAdditionalInformation("");
+
+    // =========================================
+    // CLEAR CONSENTS
+    // =========================================
+    setPrivacyConsent(false);
+    setHealthInformationConsent(false);
+    setInformationAccuracy(false);
+  }
+}, [patientType, profile]);
+
 
   // =====================================================
   // SUBMIT
@@ -733,12 +967,29 @@ const PatientInformationForm = ({
 
         insurance,
 
-        conditions,
-        allergies,
-        medications,
-        previousHospitalization,
-        familyMedicationHistory,
-        additionalInformation,
+        conditions: formatStructuredHistory(
+        conditionSelections,
+        conditionDetails,
+      ),
+
+      allergies: formatStructuredHistory(
+        allergySelections,
+        allergyDetails,
+      ),
+
+      medications,
+
+      previousHospitalization: formatHospitalization(
+        hospitalizationAnswer,
+        hospitalizationDetails,
+      ),
+
+      familyMedicationHistory: formatStructuredHistory(
+        familyHistorySelections,
+        familyHistoryDetails,
+      ),
+
+      additionalInformation,
 
         privacyConsent,
         healthInformationConsent,
@@ -798,10 +1049,6 @@ const PatientInformationForm = ({
     {
       value: "separated",
       label: t.separated,
-    },
-    {
-      value: "divorced",
-      label: t.divorced,
     },
   ];
 
@@ -1079,15 +1326,27 @@ const PatientInformationForm = ({
                           <span className="ml-1 text-red-500">*</span>
                         </label>
 
-                        <input
+                        <select
                           value={relationshipToAccount}
                           onChange={(e) =>
                             setRelationshipToAccount(e.target.value)
                           }
-                          placeholder={t.relationshipPlaceholder}
                           required
                           className={inputClass}
-                        />
+                        >
+                          <option value="">Select relationship</option>
+                          <option value="parent">Parent</option>
+                          <option value="spouse">Spouse</option>
+                          <option value="son">Son</option>
+                          <option value="daughter">Daughter</option>
+                          <option value="sibling">Sibling</option>
+                          <option value="guardian">Guardian</option>
+                          <option value="grandparent">Grandparent</option>
+                          <option value="grandchild">Grandchild</option>
+                          <option value="relative">Other Relative</option>
+                          <option value="friend">Friend</option>
+                          
+                        </select>
                       </div>
                     )}
                   </div>
@@ -1112,63 +1371,72 @@ const PatientInformationForm = ({
                             {t.emergencyDescription}
                           </p>
                         </div>
+                      </div>                   
+                    <div className="grid gap-5 sm:grid-cols-6">
+                      {/* CONTACT NAME - FULL WIDTH */}
+                      <div className="sm:col-span-6">
+                        <label className={labelClass}>
+                          {t.emergencyName}
+                          <span className="ml-1 text-red-500">*</span>
+                        </label>
+
+                        <input
+                          value={emergencyContactName}
+                          onChange={(e) => setEmergencyContactName(e.target.value)}
+                          required
+                          className={inputClass}
+                        />
                       </div>
 
-                      <div className="grid gap-5 sm:grid-cols-6">
-                        <div className="sm:col-span-4">
-                          <label className={labelClass}>
-                            {t.emergencyName}
-                            <span className="ml-1 text-red-500">*</span>
-                          </label>
+                      {/* CONTACT PHONE - LEFT */}
+                      <div className="sm:col-span-3">
+                        <label className={labelClass}>
+                          {t.emergencyPhone}
+                          <span className="ml-1 text-red-500">*</span>
+                        </label>
+
+                        <div className="relative">
+                          <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
 
                           <input
-                            value={emergencyContactName}
-                            onChange={(e) =>
-                              setEmergencyContactName(e.target.value)
-                            }
+                            type="tel"
+                            value={emergencyContactPhone}
+                            onChange={(e) => setEmergencyContactPhone(e.target.value)}
                             required
-                            className={inputClass}
+                            className={`${inputClass} pl-10`}
                           />
-                        </div>
-
-                        <div className="sm:col-span-2">
-                          <label className={labelClass}>
-                            {t.emergencyRelationship}
-                            <span className="ml-1 text-red-500">*</span>
-                          </label>
-
-                          <input
-                            value={emergencyContactRelationship}
-                            onChange={(e) =>
-                              setEmergencyContactRelationship(e.target.value)
-                            }
-                            placeholder={t.emergencyPlaceholder}
-                            required
-                            className={inputClass}
-                          />
-                        </div>
-
-                        <div className="sm:col-span-3">
-                          <label className={labelClass}>
-                            {t.emergencyPhone}
-                            <span className="ml-1 text-red-500">*</span>
-                          </label>
-
-                          <div className="relative">
-                            <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-
-                            <input
-                              type="tel"
-                              value={emergencyContactPhone}
-                              onChange={(e) =>
-                                setEmergencyContactPhone(e.target.value)
-                              }
-                              required
-                              className={`${inputClass} pl-10`}
-                            />
-                          </div>
                         </div>
                       </div>
+
+                      {/* RELATIONSHIP - RIGHT */}
+                      <div className="sm:col-span-3">
+                        <label className={labelClass}>
+                          {t.emergencyRelationship}
+                          <span className="ml-1 text-red-500">*</span>
+                        </label>
+
+                        <select
+                          value={emergencyContactRelationship}
+                          onChange={(e) => setEmergencyContactRelationship(e.target.value)}
+                          required
+                          className={inputClass}
+                        >
+                          <option value="">Select relationship</option>
+                          <option value="parent">Parent</option>
+                          <option value="spouse">Spouse</option>
+                          <option value="son">Son</option>
+                          <option value="daughter">Daughter</option>
+                          <option value="sibling">Sibling</option>
+                          <option value="guardian">Guardian</option>
+                          <option value="grandparent">Grandparent</option>
+                          <option value="grandchild">Grandchild</option>
+                          <option value="relative">Other Relative</option>
+                          <option value="friend">Friend</option>
+                          
+                        </select>
+                      </div>
+                    </div>
+
                     </div>
 
                     {/* INSURANCE */}
@@ -1189,14 +1457,149 @@ const PatientInformationForm = ({
                         </div>
                       </div>
 
-                      <label className={labelClass}>{t.insurance}</label>
+                      
+                        <div className="space-y-4">
+                          {/* COVERAGE CATEGORY */}
+                          <div>
+                            <label className={labelClass}>
+                              Insurance / Healthcare Coverage
+                            </label>
 
-                      <input
-                        value={insurance}
-                        onChange={(e) => setInsurance(e.target.value)}
-                        placeholder={t.insurancePlaceholder}
-                        className={inputClass}
-                      />
+                            <select
+                              value={insuranceCategory}
+                              onChange={(e) => {
+                                const category = e.target.value as InsuranceCategory;
+
+                                setInsuranceCategory(category);
+                                setInsuranceOther("");
+
+                                setInsurance(
+                                  category === "none" ? "No Insurance / Self-Pay" : "",
+                                );
+                              }}
+                              className={inputClass}
+                            >
+                              <option value="government">Government Program</option>
+                              <option value="private_hmo">Private HMO</option>
+                              <option value="private_insurance">Private Health Insurance</option>
+                              <option value="none">No Insurance / Self-Pay</option>
+                              <option value="other">Other</option>
+                            </select>
+                          </div>
+
+                          {/* GOVERNMENT PROGRAM */}
+                          {insuranceCategory === "government" && (
+                            <div>
+                              <label className={labelClass}>Government Coverage</label>
+
+                              <select
+                                value={insurance}
+                                onChange={(e) => setInsurance(e.target.value)}
+                                className={inputClass}
+                              >
+                                <option value="">Select government coverage</option>
+                                <option value="PhilHealth – YAKAP (Naval Doctors)">
+                                  PhilHealth – YAKAP (Naval Doctors)
+                                </option>
+                                <option value="PhilHealth – YAKAP (Other Healthcare Provider)">
+                                  PhilHealth – YAKAP (Other Healthcare Provider)
+                                </option>
+                                <option value="PhilHealth – Not Yet Registered in YAKAP">
+                                  PhilHealth – Not Yet Registered in YAKAP
+                                </option>
+                              </select>
+                            </div>
+                          )}
+
+                          {/* PRIVATE HMO */}
+                          {insuranceCategory === "private_hmo" && (
+                            <div>
+                              <label className={labelClass}>HMO Provider</label>
+
+                              <select
+                                value={insurance}
+                                onChange={(e) => {
+                                  setInsurance(e.target.value);
+                                  setInsuranceOther("");
+                                }}
+                                className={inputClass}
+                              >
+                                <option value="">Select HMO provider</option>
+                                <option value="Maxicare">Maxicare</option>
+                                <option value="Intellicare">Intellicare</option>
+                                <option value="Medicard">Medicard</option>
+                                <option value="PhilCare">PhilCare</option>
+                                <option value="iCare">iCare</option>
+                                <option value="Avega">Avega</option>
+                               
+                              </select>
+
+                              {insurance === "Other HMO:" && (
+                                <input
+                                  value={insuranceOther}
+                                  onChange={(e) => {
+                                    setInsuranceOther(e.target.value);
+                                    setInsurance(`Other HMO: ${e.target.value}`);
+                                  }}
+                                  placeholder="Enter HMO provider"
+                                  className={`${inputClass} mt-3`}
+                                />
+                              )}
+                            </div>
+                          )}
+
+                          {/* PRIVATE HEALTH INSURANCE */}
+                          {insuranceCategory === "private_insurance" && (
+                            <div>
+                              <label className={labelClass}>Insurance Provider</label>
+
+                              <select
+                                value={insurance}
+                                onChange={(e) => {
+                                  setInsurance(e.target.value);
+                                  setInsuranceOther("");
+                                }}
+                                className={inputClass}
+                              >
+                                <option value="">Select insurance provider</option>
+                                <option value="Pacific Cross">Pacific Cross</option>
+                                <option value="Manulife">Manulife</option>
+                                <option value="Sun Life">Sun Life</option>
+                                
+                              </select>
+
+                              {insurance === "Other Private Insurance:" && (
+                                <input
+                                  value={insuranceOther}
+                                  onChange={(e) => {
+                                    setInsuranceOther(e.target.value);
+                                    setInsurance(`Other Private Insurance: ${e.target.value}`);
+                                  }}
+                                  placeholder="Enter insurance provider"
+                                  className={`${inputClass} mt-3`}
+                                />
+                              )}
+                            </div>
+                          )}
+
+                          {/* OTHER */}
+                          {insuranceCategory === "other" && (
+                            <div>
+                              <label className={labelClass}>Specify Healthcare Coverage</label>
+
+                              <input
+                                value={insuranceOther}
+                                onChange={(e) => {
+                                  setInsuranceOther(e.target.value);
+                                  setInsurance(`Other: ${e.target.value}`);
+                                }}
+                                placeholder="Enter insurance or healthcare coverage"
+                                className={inputClass}
+                              />
+                            </div>
+                          )}
+                        </div>
+
 
                       <div className="mt-4 flex gap-2 rounded-xl bg-gradient-to-r from-red-50 to-yellow-50 p-3 text-xs leading-5 text-gray-600 dark:from-red-950/20 dark:to-yellow-950/10 dark:text-gray-300">
                         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
@@ -1206,113 +1609,246 @@ const PatientInformationForm = ({
                     </div>
                   </div>
                 </section>
-
+                
                 {/* ================= MEDICAL ================= */}
                 <section className="border-b border-gray-100 px-5 py-7 sm:px-7 dark:border-dark-500">
                   <div className="mb-6 flex items-start gap-3">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600 dark:bg-red-950/30 dark:text-red-400">
                       <FileHeart className="h-4 w-4" />
                     </div>
-
                     <div>
                       <h2 className="font-bold text-gray-900 dark:text-white">
                         {t.medicalTitle}
                       </h2>
-
                       <p className="mt-1 max-w-xl text-xs leading-5 text-gray-500 dark:text-gray-400">
                         {t.medicalDescription}
                       </p>
                     </div>
                   </div>
 
-                  <div className="grid gap-5 lg:grid-cols-12">
-                    <div className="lg:col-span-7">
-                      <label className={labelClass}>{t.conditions}</label>
+                  
+                  {/* MEDICAL CONDITIONS */}
+                  <div className="mb-6">
+                    <label className={labelClass}>Existing Medical Conditions</label>
 
-                      <textarea
-                        rows={4}
-                        value={conditions}
-                        onChange={(e) => setConditions(e.target.value)}
-                        placeholder={t.conditionsPlaceholder}
-                        className={textareaClass}
-                      />
+                    {/* FIRST FIVE ROWS */}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {medicalConditionOptions
+                        .filter((condition) => condition !== "Cancer")
+                        .map((condition) => (
+                          <label
+                            key={condition}
+                            className="flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={conditionSelections.includes(condition)}
+                              onChange={(e) => {
+                                setConditionSelections((prev) =>
+                                  e.target.checked
+                                    ? [...prev, condition]
+                                    : prev.filter((item) => item !== condition)
+                                );
+                              }}
+                              className="h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-500"
+                            />
+                            <span>{condition}</span>
+                          </label>
+                        ))}
                     </div>
 
-                    <div className="lg:col-span-5">
-                      <label className={labelClass}>{t.allergies}</label>
-
-                      <textarea
-                        rows={4}
-                        value={allergies}
-                        onChange={(e) => setAllergies(e.target.value)}
-                        placeholder={t.allergiesPlaceholder}
-                        className={textareaClass}
-                      />
-                    </div>
-
-                    <div className="lg:col-span-4">
-                      <label className={labelClass}>{t.medications}</label>
-
-                      <textarea
-                        rows={4}
-                        value={medications}
-                        onChange={(e) => setMedications(e.target.value)}
-                        placeholder={t.medicationsPlaceholder}
-                        className={textareaClass}
-                      />
-                    </div>
-
-                    <div className="lg:col-span-4">
-                      <label className={labelClass}>{t.hospitalization}</label>
-
-                      <textarea
-                        rows={4}
-                        value={previousHospitalization}
-                        onChange={(e) =>
-                          setPreviousHospitalization(e.target.value)
-                        }
-                        placeholder={t.hospitalizationPlaceholder}
-                        className={textareaClass}
-                      />
-                    </div>
-
-                    <div className="lg:col-span-4">
-                      <label className={labelClass}>{t.familyHistory}</label>
-
-                      <textarea
-                        rows={4}
-                        value={familyMedicationHistory}
-                        onChange={(e) =>
-                          setFamilyMedicationHistory(e.target.value)
-                        }
-                        placeholder={t.familyHistoryPlaceholder}
-                        className={textareaClass}
-                      />
-                    </div>
-
-                    <div className="lg:col-span-12">
-                      <label className={labelClass}>
-                        {t.additionalInformation}
+                    {/* CANCER AND MANUAL ENTRY */}
+                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-start">
+                      {/* CANCER - LEFT COLUMN */}
+                      <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                        <input
+                          type="checkbox"
+                          checked={conditionSelections.includes("Cancer")}
+                          onChange={(e) => {
+                            setConditionSelections((prev) =>
+                              e.target.checked
+                                ? [...prev, "Cancer"]
+                                : prev.filter((item) => item !== "Cancer")
+                            );
+                          }}
+                          className="h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-500"
+                        />
+                        <span>Cancer</span>
                       </label>
 
+                      {/* MANUAL ENTRY - RIGHT COLUMN */}
                       <textarea
-                        rows={3}
-                        value={additionalInformation}
-                        onChange={(e) =>
-                          setAdditionalInformation(e.target.value)
-                        }
-                        placeholder={t.additionalInformationPlaceholder}
-                        className={textareaClass}
+                        value={conditionDetails}
+                        onChange={(e) => setConditionDetails(e.target.value)}
+                        placeholder="Specify other medical conditions..."
+                        rows={1}
+                        className="w-full resize-none rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition-all placeholder:text-gray-400 focus:border-red-400 focus:ring-2 focus:ring-red-100 dark:border-dark-500 dark:bg-dark-300 dark:text-white"
                       />
                     </div>
                   </div>
+
+
+                  {/* ALLERGIES */}
+                  <div className="mb-6">
+                    <label className={labelClass}>Allergies</label>
+
+                    <div className="space-y-3">
+                     
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {allergyOptions.map((allergy) => (
+                          <label
+                            key={allergy}
+                            className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 p-3 text-sm text-gray-700 dark:border-gray-700 dark:text-gray-300"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={allergySelections.includes(allergy)}
+                              onChange={(e) => {
+                                setAllergySelections((previous) => {
+                                  const withoutNka = previous.filter(
+                                    (item) => item !== "No Known Allergies",
+                                  );
+
+                                  return e.target.checked
+                                    ? [...withoutNka, allergy]
+                                    : withoutNka.filter((item) => item !== allergy);
+                                });
+                              }}
+                              className="h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-500"
+                            />
+                            {allergy}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+
+                    {(allergySelections.some(
+                      (item) => item !== "No Known Allergies",
+                    ) ||
+                      allergyDetails.trim() !== "") && (
+                      <div className="mt-3">
+                        <label className={labelClass}>Allergy Details</label>
+                        <textarea
+                          value={allergyDetails}
+                          onChange={(e) => setAllergyDetails(e.target.value)}
+                          placeholder="Specify the allergen and any known reaction..."
+                          className={textareaClass}
+                          rows={3}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* CURRENT MEDICATIONS */}
+                  <div className="mb-6">
+                    <label className={labelClass}>Current Medications</label>
+                    <textarea
+                      value={medications}
+                      onChange={(e) => setMedications(e.target.value)}
+                      placeholder="Example: Losartan - 50 mg - once daily"
+                      className={textareaClass}
+                      rows={3}
+                    />
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Include the medication name, dosage, and frequency if known.
+                    </p>
+                  </div>
+
+                  {/* PREVIOUS HOSPITALIZATION */}
+                  <div className="mb-6">
+                    <label className={labelClass}>Previous Hospitalization</label>
+                    <select
+                      value={hospitalizationAnswer}
+                      onChange={(e) => {
+                        setHospitalizationAnswer(e.target.value);
+                        if (e.target.value !== "Yes") {
+                          setHospitalizationDetails("");
+                        }
+                      }}
+                      className={inputClass}
+                    >
+                      <option value="">Select an answer</option>
+                      <option value="Yes">Yes</option>
+                      <option value="No">No</option>
+                    </select>
+
+                    {hospitalizationAnswer === "Yes" && (
+                      <div className="mt-3">
+                        <label className={labelClass}>Hospitalization Details</label>
+                        <textarea
+                          value={hospitalizationDetails}
+                          onChange={(e) => setHospitalizationDetails(e.target.value)}
+                          placeholder="Provide the reason, approximate date, or other relevant details..."
+                          className={textareaClass}
+                          rows={3}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* FAMILY MEDICAL HISTORY */}
+                  <div className="mb-6">
+                    <label className={labelClass}>Family Medical History</label>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {familyHistoryOptions.map((condition) => (
+                        <label
+                          key={condition}
+                          className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 p-3 text-sm text-gray-700 dark:border-gray-700 dark:text-gray-300"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={familyHistorySelections.includes(condition)}
+                            onChange={(e) => {
+                              setFamilyHistorySelections((previous) =>
+                                e.target.checked
+                                  ? [...previous, condition]
+                                  : previous.filter((item) => item !== condition),
+                              );
+                            }}
+                            className="h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-500"
+                          />
+                          {condition}
+                        </label>
+                      ))}
+                    </div>
+
+                    {(familyHistorySelections.length > 0 ||
+                      familyHistoryDetails.trim() !== "") && (
+                      <div className="mt-3">
+                        <label className={labelClass}>Family History Details</label>
+                        <textarea
+                          value={familyHistoryDetails}
+                          onChange={(e) => setFamilyHistoryDetails(e.target.value)}
+                          placeholder="Specify the family member and relevant medical condition..."
+                          className={textareaClass}
+                          rows={3}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ADDITIONAL INFORMATION */}
+                  <div>
+                    <label className={labelClass}>
+                      Additional Medical Information
+                    </label>
+                    <textarea
+                      value={additionalInformation}
+                      onChange={(e) => setAdditionalInformation(e.target.value)}
+                      placeholder="Enter any other relevant medical information..."
+                      className={textareaClass}
+                      rows={4}
+                    />
+                  </div>
                 </section>
+                
 
                 {/* ================= CONSENT ================= */}
                 <section className="bg-gray-50/70 px-5 py-7 sm:px-7 dark:bg-dark-300/40">
                   <div className="max-w-3xl">
                     <div className="flex items-start gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-red-500 to-yellow-400 text-white shadow-md">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-red-500 to-yellow-400 text-white shadow-sm">
                         <CheckCircle2 className="h-4 w-4" />
                       </div>
 
@@ -1328,7 +1864,6 @@ const PatientInformationForm = ({
                     </div>
 
                     <div className="mt-5 space-y-4">
-                      {/* PRIVACY */}
                       <label className="flex cursor-pointer items-start gap-3">
                         <input
                           type="checkbox"
@@ -1336,39 +1871,30 @@ const PatientInformationForm = ({
                           onChange={(e) => setPrivacyConsent(e.target.checked)}
                           className="mt-1 h-4 w-4 shrink-0 accent-red-500"
                         />
-
                         <span className="text-xs leading-5 text-gray-600 dark:text-gray-300">
                           {t.privacyConsent}
                         </span>
                       </label>
 
-                      {/* HEALTH INFORMATION */}
                       <label className="flex cursor-pointer items-start gap-3">
                         <input
                           type="checkbox"
                           checked={healthInformationConsent}
-                          onChange={(e) =>
-                            setHealthInformationConsent(e.target.checked)
-                          }
+                          onChange={(e) => setHealthInformationConsent(e.target.checked)}
                           className="mt-1 h-4 w-4 shrink-0 accent-red-500"
                         />
-
                         <span className="text-xs leading-5 text-gray-600 dark:text-gray-300">
                           {t.healthInformationConsent}
                         </span>
                       </label>
 
-                      {/* ACCURACY */}
                       <label className="flex cursor-pointer items-start gap-3">
                         <input
                           type="checkbox"
                           checked={informationAccuracy}
-                          onChange={(e) =>
-                            setInformationAccuracy(e.target.checked)
-                          }
+                          onChange={(e) => setInformationAccuracy(e.target.checked)}
                           className="mt-1 h-4 w-4 shrink-0 accent-red-500"
                         />
-
                         <span className="text-xs leading-5 text-gray-600 dark:text-gray-300">
                           {t.informationAccuracy}
                         </span>
@@ -1376,6 +1902,8 @@ const PatientInformationForm = ({
                     </div>
                   </div>
                 </section>
+
+
 
                 {/* ================= ACTIONS ================= */}
                 <div className="flex flex-col-reverse gap-4 border-t border-gray-100 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7 dark:border-dark-500 dark:bg-dark-400">
