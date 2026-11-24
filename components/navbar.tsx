@@ -127,8 +127,26 @@ const navItems = [
       <path d="M13 17V5" />
       <path d="M8 17v-3" />
     </svg>
-  ),
-},
+    ),
+  },
+  {
+  label: "Register New Patient",
+  href: "/register",
+  icon: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      className="h-5 w-5"
+    >
+      <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+      <circle cx="10" cy="7" r="4" />
+      <path d="M19 8v6" />
+      <path d="M22 11h-6" />
+    </svg>
+    ),
+  },
 ];
 
 const Navbar = () => {
@@ -658,11 +676,22 @@ const Navbar = () => {
 
           <div className="flex flex-col gap-1.5">
             {navItems
-              .filter(
-                (item) =>
-                  item.label !== "Activity Logs" ||
-                  userRole === "doctor"
-              )
+              .filter((item) => {
+                // Activity Logs: doctor only (existing permission)
+                if (item.label === "Activity Logs") {
+                  return userRole === "doctor";
+                }
+
+                // Register New Patient: admin and doctor only
+                if (item.label === "Register New Patient") {
+                  return (
+                    userRole === "admin" ||
+                    userRole === "doctor"
+                  );
+                }
+
+                return true;
+              })
               .map((item) => {
                 const active = isActive(item.href);
 

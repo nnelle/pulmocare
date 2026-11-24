@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Cookies from "js-cookie";
 
@@ -28,8 +28,6 @@ const translations = {
 
 const RegisterAccountForm = () => {
   const router = useRouter();
-  const searchParams = useSearchParams();
-
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [language, setLanguage] = useState<Language>("en");
@@ -121,16 +119,7 @@ const RegisterAccountForm = () => {
         password: values.password,
       });
 
-      const requestedRedirect = searchParams.get("redirect");
-
-      const safeRedirect =
-        requestedRedirect &&
-        requestedRedirect.startsWith("/") &&
-        !requestedRedirect.startsWith("//")
-          ? requestedRedirect
-          : null;
-
-      router.replace(safeRedirect || "/home");
+      router.replace("/admin/dashboard");
       router.refresh();
     } catch (error: any) {
       setError(error?.message || t.registrationFailed);
@@ -223,12 +212,7 @@ const RegisterAccountForm = () => {
         <p className="text-center text-sm text-gray-600 dark:text-gray-300">
           {t.alreadyHaveAccount}{" "}
           <Link
-            href={{
-              pathname: "/login",
-              query: searchParams.get("redirect")
-                ? { redirect: searchParams.get("redirect")! }
-                : {},
-            }}
+            href="/login"
             className="font-semibold text-red-600 transition-colors duration-200 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
           >
             {t.login}

@@ -81,6 +81,7 @@ const setSessionCookie = async (
 // REGISTER
 // ======================================================
 
+
 export const registerAccount = async ({
   name,
   email,
@@ -91,57 +92,64 @@ export const registerAccount = async ({
   password: string;
 }) => {
   try {
+    // ==========================================
+    // 1. VERIFY STAFF AUTHORIZATION
+    // ==========================================
+
+    const { user: staffUser, profile } =
+      await requireDashboardAccess();
+
+    if (
+      profile.role !== "admin" &&
+      profile.role !== "doctor"
+    ) {
+      throw new Error(
+        "FORBIDDEN: Only admins and doctors can register patients."
+      );
+    }
+
+    // ==========================================
+    // 2. VALIDATE INPUT
+    // ==========================================
+
+    const trimmedName = name.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (!trimmedName || !normalizedEmail || !password) {
+      throw new Error(
+        "Name, email, and password are required."
+      );
+    }
+
+    // ==========================================
+    // 3. CREATE PATIENT APPWRITE ACCOUNT
+    // ==========================================
+
     const { account } = createAdminClient();
 
-    // ==========================================
-    // 1. CREATE APPWRITE ACCOUNT
-    // ==========================================
-
-    const user = await account.create(
+    const newPatient = await account.create(
       ID.unique(),
-      email,
+      normalizedEmail,
       password,
-      name
+      trimmedName
     );
 
     // ==========================================
-    // 2. AUTOMATICALLY LOG USER IN
-    // ==========================================
-
-    const session =
-      await account.createEmailPasswordSession(
-        email,
-        password
-      );
-
-    
-    await setSessionCookie(
-      session.secret,
-      session.expire
-    );
-
-    // ==========================================
-    // RECORD REGISTRATION ACTIVITY
+    // 4. RECORD STAFF REGISTRATION ACTIVITY
     // ==========================================
 
     try {
-      const currentUser = await getCurrentUser();
-      const role = await getCurrentUserRole();
-
-      if (
-          currentUser &&
-          (role === "admin" || role === "doctor")
-        ) {
-        await writeActivityLog({
-          actorId: currentUser.$id,
-          actorName: currentUser.name || currentUser.email,
-          actorRole: role,
-          action: "REGISTER",
-          description: "Account registered successfully.",
-          targetId: currentUser.$id,
-          targetType: "account",
-        });
-      }
+      await writeActivityLog({
+        actorId: staffUser.$id,
+        actorName:
+          staffUser.name || staffUser.email,
+        actorRole: profile.role as "admin" | "doctor",
+        action: "REGISTER",
+        description:
+          `Registered a new patient account for ${trimmedName}.`,
+        targetId: newPatient.$id,
+        targetType: "account",
+      });
     } catch (logError) {
       console.error(
         "FAILED TO RECORD REGISTRATION ACTIVITY:",
@@ -149,14 +157,18 @@ export const registerAccount = async ({
       );
     }
 
+    // ==========================================
+    // 5. RETURN SUCCESS
+    // ==========================================
+
     return {
       success: true,
+      userId: newPatient.$id,
     };
-
 
   } catch (error: any) {
     console.error(
-      "Registration error:",
+      "REGISTRATION ERROR:",
       error
     );
 
@@ -168,10 +180,11 @@ export const registerAccount = async ({
 
     throw new Error(
       error?.message ||
-        "Failed to create your account."
+        "Failed to create patient account."
     );
   }
 };
+
 
 
 // ======================================================
