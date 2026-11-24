@@ -16,6 +16,11 @@ import {
   loginAccount,
   getCurrentUserRole,
 } from "@/lib/actions/auth.actions";
+import {
+  Building2,
+  MapPin,
+  X,
+} from "lucide-react";
 
 import en from "@/lib/i18n/en";
 import tl from "@/lib/i18n/tl";
@@ -36,6 +41,8 @@ const LoginForm = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [language, setLanguage] = useState<Language>("en");
+  const [showRegistrationNotice, setShowRegistrationNotice] =
+  useState(false);
 
   // Load saved language
   useEffect(() => {
@@ -223,18 +230,104 @@ const LoginForm = () => {
         {/* Register */}
         <p className="text-center text-sm text-gray-600 dark:text-gray-300">
           {t.noAccount}{" "}
-          <Link
-            href={{
-              pathname: "/register",
-              query: searchParams.get("redirect")
-                ? { redirect: searchParams.get("redirect")! }
-                : {},
-            }}
-            className="font-semibold text-green-600 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300"
+          <button
+            type="button"
+            onClick={() => setShowRegistrationNotice(true)}
+            className="font-semibold text-green-600 transition hover:text-green-700 hover:underline dark:text-green-400 dark:hover:text-green-300"
           >
             {t.register}
-          </Link>
+          </button>
         </p>
+
+        {/* REGISTRATION NOTICE MODAL */}
+        {showRegistrationNotice && (
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#17252D]/55 px-4 py-6 backdrop-blur-sm"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) {
+                setShowRegistrationNotice(false);
+              }
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="registration-title"
+              aria-describedby="registration-description"
+              className="relative w-full max-w-md rounded-3xl border border-white/60 bg-white p-6 shadow-2xl dark:border-gray-700 dark:bg-gray-900 sm:p-8"
+            >
+              {/* Close */}
+              <button
+                type="button"
+                onClick={() => setShowRegistrationNotice(false)}
+                aria-label="Close registration notice"
+                className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+
+              <div className="flex flex-col items-center text-center">
+                {/* Icon */}
+                <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50 text-red-500 dark:bg-red-950/40 dark:text-red-400">
+                  <Building2 className="h-8 w-8" />
+                </div>
+
+                <span className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-red-500">
+                  Patient Registration
+                </span>
+
+                <h2
+                  id="registration-title"
+                  className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-3xl"
+                >
+                  Visit Our Clinic
+                </h2>
+
+                <p
+                  id="registration-description"
+                  className="mt-3 text-sm leading-6 text-gray-600 dark:text-gray-300"
+                >
+                  To create your PulmoCare patient account, please visit
+                  Naval Doctors Healthcare Services, Inc. in person.
+                  Our clinic staff will assist you with the registration
+                  process and help you set up your account.
+                </p>
+
+                {/* Clinic Information */}
+                <div className="mt-6 w-full rounded-2xl border border-gray-200 bg-gray-50 p-4 text-left dark:border-gray-700 dark:bg-gray-800">
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-red-500 shadow-sm dark:bg-gray-700">
+                      <MapPin className="h-4 w-4" />
+                    </div>
+
+                    <div>
+                      <p className="text-sm font-bold text-gray-900 dark:text-white">
+                        Naval Doctors Healthcare Services, Inc.
+                      </p>
+
+                      <p className="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">
+                        Naval, Biliran, Philippines
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Button */}
+                <button
+                  type="button"
+                  onClick={() => setShowRegistrationNotice(false)}
+                  className="mt-6 min-h-12 w-full rounded-xl bg-gradient-to-r from-red-600 to-red-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-red-500/20 transition hover:from-red-700 hover:to-red-600"
+                >
+                  Understood
+                </button>
+
+                <p className="mt-4 text-[11px] text-gray-400">
+                  Thank you for choosing Naval Doctors!
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
       </form>
     </Form>
   );
