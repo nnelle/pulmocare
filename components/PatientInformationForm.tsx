@@ -519,6 +519,34 @@ const formatHospitalization = (
   return "";
 };
 
+type InsuranceCategory =
+  | "government"
+  | "private_hmo"
+  | "private_insurance"
+  | "none"
+  | "other";
+
+const getInsuranceCategory = (value: string): InsuranceCategory => {
+  if (value.startsWith("PhilHealth")) return "government";
+
+  if (
+    ["Maxicare", "Intellicare", "Medicard", "PhilCare", "iCare", "Avega"].includes(value) ||
+    value.startsWith("Other HMO:")
+  ) {
+    return "private_hmo";
+  }
+
+  if (
+    ["Pacific Cross", "Manulife", "Sun Life"].includes(value) ||
+    value.startsWith("Other Private Insurance:")
+  ) {
+    return "private_insurance";
+  }
+
+  if (value === "No Insurance / Self-Pay") return "none";
+
+  return value ? "other" : "government";
+};
 
 const PatientInformationForm = ({
   user,
@@ -652,35 +680,6 @@ const PatientInformationForm = ({
     patientType === "self" ? profile?.insurance || "" : "",
   );
 
-
-type InsuranceCategory =
-  | "government"
-  | "private_hmo"
-  | "private_insurance"
-  | "none"
-  | "other";
-
-const getInsuranceCategory = (value: string): InsuranceCategory => {
-  if (value.startsWith("PhilHealth")) return "government";
-
-  if (
-    ["Maxicare", "Intellicare", "Medicard", "PhilCare", "iCare", "Avega"].includes(value) ||
-    value.startsWith("Other HMO:")
-  ) {
-    return "private_hmo";
-  }
-
-  if (
-    ["Pacific Cross", "Manulife", "Sun Life"].includes(value) ||
-    value.startsWith("Other Private Insurance:")
-  ) {
-    return "private_insurance";
-  }
-
-  if (value === "No Insurance / Self-Pay") return "none";
-
-  return value ? "other" : "government";
-};
 
 const [insuranceCategory, setInsuranceCategory] =
   useState<InsuranceCategory>(() =>
