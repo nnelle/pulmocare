@@ -1,4 +1,7 @@
 
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -7,9 +10,15 @@ import {
   ArrowUpRight,
   HeartPulse,
   UserPlus,
+  Building2,
+  MapPin,
+  X,
 } from "lucide-react";
 
 export default function PublicLandingPage() {
+  const [showRegistrationNotice, setShowRegistrationNotice] =
+    useState(false);
+
   return (
     <main className="flex min-h-dvh flex-col bg-[#FAFAF8] text-[#27313A]">
 
@@ -45,14 +54,14 @@ export default function PublicLandingPage() {
             Sign in
           </Link>
 
-          <Link
-            href="/register"
+          <button
+            type="button"
+            onClick={() => setShowRegistrationNotice(true)}
             className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-red-600 to-red-500 px-3.5 py-2.5 text-[11px] font-semibold text-white transition hover:from-red-700 hover:to-red-600 sm:gap-2 sm:px-5 sm:text-sm"
-            
           >
             Create account
             <ArrowUpRight className="h-4 w-4" />
-          </Link>
+          </button>
         </div>
       </header>
 
@@ -61,7 +70,6 @@ export default function PublicLandingPage() {
 
         {/* LEFT: INTRODUCTION */}
         <div className="relative z-10 flex items-center px-5 py-10 sm:px-10 sm:py-12 lg:px-10 lg:py-8 xl:px-16 2xl:px-20">
-
           <div className="mx-auto w-full max-w-xl">
 
             <div className="mb-5 flex items-center gap-2 sm:mb-7">
@@ -89,7 +97,7 @@ export default function PublicLandingPage() {
 
               <Link
                 href="/pre-diagnosis"
-                className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-red-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-red-500/20 transition duration-200 hover:-translate-y-0.5 hover:from-red-700 hover:to-red-600 hover:shadow-xl hover:shadow-red-500/25 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 sm:gap-3 sm:px-6"       
+                className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-red-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-red-500/20 transition duration-200 hover:-translate-y-0.5 hover:from-red-700 hover:to-red-600 hover:shadow-xl hover:shadow-red-500/25 sm:gap-3 sm:px-6"
               >
                 <Activity className="h-5 w-5 shrink-0" />
                 Start Free Symptom Check
@@ -201,6 +209,97 @@ export default function PublicLandingPage() {
           professional medical diagnosis or emergency care.
         </p>
       </footer>
+
+      {/* REGISTRATION NOTICE MODAL */}
+      {showRegistrationNotice && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#17252D]/55 px-4 py-6 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setShowRegistrationNotice(false);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="registration-title"
+            aria-describedby="registration-description"
+            className="relative w-full max-w-md animate-in fade-in zoom-in-95 duration-200 rounded-3xl border border-white/60 bg-white p-6 shadow-2xl sm:p-8"
+          >
+            {/* CLOSE BUTTON */}
+            <button
+              type="button"
+              onClick={() => setShowRegistrationNotice(false)}
+              aria-label="Close registration notice"
+              className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-[#899197] transition hover:bg-[#F3F4F2] hover:text-[#27313A]"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            {/* MODAL CONTENT */}
+            <div className="flex flex-col items-center text-center">
+
+              <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#FFF0EF] text-[#D94A45]">
+                <Building2 className="h-8 w-8" />
+              </div>
+
+              <span className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[#D94A45]">
+                Patient Registration
+              </span>
+
+              <h2
+                id="registration-title"
+                className="text-2xl font-bold tracking-tight text-[#27313A] sm:text-3xl"
+              >
+                Visit Our Clinic
+              </h2>
+
+              <p
+                id="registration-description"
+                className="mt-3 text-sm leading-6 text-[#687178]"
+              >
+                To create your PulmoCare patient account, please visit
+                Naval Doctors Healthcare Services, Inc. in person.
+                Our clinic staff will assist you with the registration
+                process and help you set up your account.
+              </p>
+
+              {/* CLINIC INFORMATION */}
+              <div className="mt-6 w-full rounded-2xl border border-[#E8E9E7] bg-[#FAFAF8] p-4 text-left">
+                <div className="flex items-start gap-3">
+                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#D94A45] shadow-sm">
+                    <MapPin className="h-4 w-4" />
+                  </div>
+
+                  <div>
+                    <p className="text-sm font-bold text-[#27313A]">
+                      Naval Doctors Healthcare Services, Inc.
+                    </p>
+                    <p className="mt-1 text-xs leading-5 text-[#899197]">
+                      Naval, Biliran, Philippines
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* ACTION */}
+              <button
+                type="button"
+                onClick={() => setShowRegistrationNotice(false)}
+                className="mt-6 min-h-12 w-full rounded-xl bg-gradient-to-r from-red-600 to-red-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-red-500/20 transition hover:from-red-700 hover:to-red-600"
+              >
+                Understood
+              </button>
+
+              <p className="mt-4 text-[11px] text-[#899197]">
+                Thank you for choosing Naval Doctors!
+              </p>
+
+            </div>
+          </div>
+        </div>
+      )}
 
     </main>
   );
