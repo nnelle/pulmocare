@@ -1699,7 +1699,7 @@ useEffect(() => {
                       rows={3}
                     />
                     <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                      List any known allergies and the reactions experienced. If no known allergies Type "N/A".
+                      List any known allergies and the reactions experienced. If no known allergies Type &quot;N/A&quot;.
                     </p>
                   </div>
 
