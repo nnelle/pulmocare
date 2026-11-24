@@ -17,7 +17,7 @@ const Register = async () => {
   return (
     <main className="pulmocare-background login-page-background relative flex min-h-screen w-full items-center justify-center px-4 py-6 sm:px-6">
       {/* REGISTRATION CONTAINER */}
-      <div className="relative grid w-full max-w-3xl grid-cols-1 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl dark:border-dark-500 dark:bg-dark-400">
+      <div className="relative grid w-full max-w-3xl grid-cols-1 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl dark:border-dark-500 dark:bg-dark-400 lg:grid-cols-2">
 
         {/* TOP RED GRADIENT ACCENT */}
         <div className="absolute left-0 top-0 z-20 h-1 w-full bg-gradient-to-r from-red-600 via-red-500 to-yellow-400" />
@@ -43,8 +43,7 @@ const Register = async () => {
             </h2>
 
             <p className="mt-2 max-w-xs text-xs leading-5 text-white/80">
-              Create your PulmoCare account and take the first step toward
-              understanding your respiratory health.
+              Create your PulmoCare account and take the first step toward understanding your respiratory health.
             </p>
           </div>
         </div>
@@ -67,6 +66,7 @@ const Register = async () => {
             © 2026 Naval Doctor Inc. All rights reserved.
           </p>
         </div>
+
       </div>
     </main>
   );

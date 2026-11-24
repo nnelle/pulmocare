@@ -43,7 +43,11 @@ const LoginForm = () => {
   const [language, setLanguage] = useState<Language>("en");
   const [showRegistrationNotice, setShowRegistrationNotice] =
   useState(false);
+  const [userRole, setUserRole] = useState<
+  "admin" | "doctor" | "patient" | null
+  >(null);
 
+  const [roleLoaded, setRoleLoaded] = useState(false);
   // Load saved language
   useEffect(() => {
     const savedLanguage =
@@ -84,6 +88,29 @@ const LoginForm = () => {
         handleLanguageChange
       );
     };
+  }, []);
+
+  // Check authenticated user's role
+  useEffect(() => {
+    const checkUserRole = async () => {
+      try {
+        const role = await getCurrentUserRole();
+
+        if (
+          role === "admin" ||
+          role === "doctor" ||
+          role === "patient"
+        ) {
+          setUserRole(role);
+        }
+      } catch (error) {
+        console.error("Failed to check user role:", error);
+      } finally {
+        setRoleLoaded(true);
+      }
+    };
+
+    checkUserRole();
   }, []);
 
   // Current translation
@@ -228,16 +255,28 @@ const LoginForm = () => {
           </button>
 
         {/* Register */}
-        <p className="text-center text-sm text-gray-600 dark:text-gray-300">
-          {t.noAccount}{" "}
-          <button
-            type="button"
-            onClick={() => setShowRegistrationNotice(true)}
-            className="font-semibold text-green-600 transition hover:text-green-700 hover:underline dark:text-green-400 dark:hover:text-green-300"
-          >
-            {t.register}
-          </button>
-        </p>
+        {roleLoaded && (
+          <p className="text-center text-sm text-gray-600 dark:text-gray-300">
+            {t.noAccount}{" "}
+
+            {userRole === "admin" || userRole === "doctor" ? (
+              <Link
+                href="/register"
+                className="font-semibold text-green-600 transition hover:text-green-700 hover:underline dark:text-green-400 dark:hover:text-green-300"
+              >
+                {t.register}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowRegistrationNotice(true)}
+                className="font-semibold text-green-600 transition hover:text-green-700 hover:underline dark:text-green-400 dark:hover:text-green-300"
+              >
+                {t.register}
+              </button>
+            )}
+          </p>
+        )}
 
         {/* REGISTRATION NOTICE MODAL */}
         {showRegistrationNotice && (

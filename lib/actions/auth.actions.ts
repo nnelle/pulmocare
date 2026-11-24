@@ -81,7 +81,6 @@ const setSessionCookie = async (
 // REGISTER
 // ======================================================
 
-
 export const registerAccount = async ({
   name,
   email,
