@@ -41,6 +41,9 @@ const NOTIFICATIONS_TABLE_ID =
 const ACTIVITY_LOGS_TABLE_ID =
   process.env.ACTIVITY_LOGS_TABLE_ID!;
 
+const CLINIC_RESERVATIONS_TABLE_ID =
+  process.env.CLINIC_RESERVATIONS_TABLE_ID!;
+
 // ======================================================
 // CREATE APPWRITE ADMIN CLIENT
 // ======================================================
@@ -404,7 +407,9 @@ type ActivityAction =
   | "SUBMIT_PAYMENT"
   | "VERIFY_PAYMENT"
   | "SCHEDULE_TELECONSULTATION"
-  | "SAVE_DOCTOR_FINDINGS";
+  | "SAVE_DOCTOR_FINDINGS"
+  | "CREATE_CLINIC_RESERVATION"
+  | "DELETE_CLINIC_RESERVATION";
 
 
 type ActivityLogInput = {
@@ -843,6 +848,342 @@ export const updatePatientProfile = async ({
 };
 
 // ======================================================
+// RESERVED DATE
+// ======================================================
+
+
+const CLINIC_TIME_SLOTS = [
+  "8:00 AM",
+  "8:30 AM",
+  "9:00 AM",
+  "9:30 AM",
+  "10:00 AM",
+  "10:30 AM",
+  "11:00 AM",
+  "11:30 AM",
+  "1:00 PM",
+  "1:30 PM",
+  "2:00 PM",
+  "2:30 PM",
+  "3:00 PM",
+  "3:30 PM",
+  "4:00 PM",
+  "4:30 PM",
+];
+
+export const createClinicReservation = async ({
+  dates,
+  isFullDay,
+  timeSlots,
+  reason,
+  confirmConflicts = false,
+}: {
+  dates: string[];
+  isFullDay: boolean;
+  timeSlots: string[];
+  reason: string;
+  confirmConflicts?: boolean;
+}) => {
+  try {
+    const access = await requireDashboardAccess();
+
+    if (!access.success) {
+      return {
+        success: false,
+        message: "Unauthorized access.",
+      };
+    }
+
+    if (!dates.length || !reason.trim()) {
+      return {
+        success: false,
+        message: "Please provide dates and a reservation reason.",
+      };
+    }
+
+    const selectedTimes = isFullDay
+      ? CLINIC_TIME_SLOTS
+      : [...new Set(timeSlots)];
+
+    if (!isFullDay && selectedTimes.length === 0) {
+      return {
+        success: false,
+        message: "Please select at least one time slot.",
+      };
+    }
+
+    if (
+      selectedTimes.some(
+        (time) => !CLINIC_TIME_SLOTS.includes(time)
+      )
+    ) {
+      return {
+        success: false,
+        message: "One or more selected time slots are invalid.",
+      };
+    }
+
+    const { databases } = createAdminClient();
+
+    const staffRole = String(access.profile.role).toLowerCase();
+    const staffName = access.user.name || "Staff";
+
+    // Check existing patient appointments before saving reservations.
+    const conflicts: { date: string; time: string }[] = [];
+
+    for (const date of dates) {
+      const [spaceResults, isoResults] = await Promise.all([
+        databases.listDocuments(
+          DATABASE_ID,
+          APPOINTMENT_TABLE_ID,
+          [
+            Query.startsWith("appointmentDate", `${date} `),
+            Query.limit(100),
+          ]
+        ),
+        databases.listDocuments(
+          DATABASE_ID,
+          APPOINTMENT_TABLE_ID,
+          [
+            Query.startsWith("appointmentDate", `${date}T`),
+            Query.limit(100),
+          ]
+        ),
+      ]);
+
+      const appointments = [
+        ...spaceResults.documents,
+        ...isoResults.documents,
+      ] as unknown as Array<{
+        service?: string;
+        isRemoved?: boolean;
+        status?: string;
+        appointmentDate?: string;
+      }>;
+
+      for (const appointment of appointments) {
+        if (
+          appointment.service === "Teleconsultation" ||
+          appointment.isRemoved === true ||
+          ["disapproved", "cancelled", "canceled"].includes(
+            String(appointment.status).toLowerCase()
+          )
+        ) {
+          continue;
+        }
+
+        const appointmentDate = String(appointment.appointmentDate);
+        const appointmentTime = appointmentDate.includes("T")
+          ? new Date(appointmentDate).toLocaleTimeString("en-US", {
+              hour: "numeric",
+              minute: "2-digit",
+            })
+          : appointmentDate.slice(11);
+
+        if (selectedTimes.includes(appointmentTime)) {
+          conflicts.push({
+            date,
+            time: appointmentTime,
+          });
+        }
+      }
+    }
+
+    const uniqueConflicts = Array.from(
+      new Map(
+        conflicts.map((conflict) => [
+          `${conflict.date}-${conflict.time}`,
+          conflict,
+        ])
+      ).values()
+    );
+
+    if (uniqueConflicts.length > 0 && !confirmConflicts) {
+      return {
+        success: false,
+        requiresConfirmation: true,
+        conflicts: uniqueConflicts,
+        message:
+          "Some selected time slots already have patient appointments. Confirm if you still want to reserve these slots.",
+      };
+    }
+
+    // Create or update one reservation document per date.
+    for (const date of [...new Set(dates)]) {
+      const existing = await databases.listDocuments(
+        DATABASE_ID,
+        CLINIC_RESERVATIONS_TABLE_ID,
+        [
+          Query.equal("date", [date]),
+          Query.limit(1),
+        ]
+      );
+
+      let finalIsFullDay = isFullDay;
+      let finalTimeSlots = selectedTimes;
+
+      if (existing.documents.length > 0) {
+        const previous = existing.documents[0] as unknown as {
+        $id: string;
+        isFullDay: boolean;
+        timeSlots?: string | null;
+      };
+
+        if (previous.isFullDay) {
+          finalIsFullDay = true;
+          finalTimeSlots = CLINIC_TIME_SLOTS;
+        } else if (!isFullDay) {
+          const previousTimes = JSON.parse(
+            String(previous.timeSlots || "[]")
+          ) as string[];
+
+          finalTimeSlots = [
+            ...new Set([...previousTimes, ...selectedTimes]),
+          ];
+        }
+      }
+
+      const reservationData = {
+        date,
+        isFullDay: finalIsFullDay,
+        timeSlots: JSON.stringify(
+          finalIsFullDay ? [] : finalTimeSlots
+        ),
+        reason: reason.trim(),
+        reservedBy: access.user.$id,
+        reservedByName: staffName,
+        reservedByRole: staffRole,
+      };
+
+      if (existing.documents.length > 0) {
+        await databases.updateDocument(
+          DATABASE_ID,
+          CLINIC_RESERVATIONS_TABLE_ID,
+          existing.documents[0].$id,
+          reservationData
+        );
+      } else {
+        await databases.createDocument(
+          DATABASE_ID,
+          CLINIC_RESERVATIONS_TABLE_ID,
+          ID.unique(),
+          reservationData
+        );
+      }
+    }
+
+    await logStaffActivity({
+      action: "CREATE_CLINIC_RESERVATION",
+      description: `Reserved clinic availability for ${dates.length} date(s). Reason: ${reason.trim()}`,
+      targetType: "clinic_reservation",
+    });
+
+    return {
+      success: true,
+      message: "Clinic availability successfully reserved.",
+      dates: [...new Set(dates)],
+      conflicts: uniqueConflicts,
+    };
+  } catch (error) {
+    console.error("Create clinic reservation error:", error);
+
+    return {
+      success: false,
+      message: "Failed to create clinic reservation.",
+    };
+  }
+};
+
+export const getClinicReservations = async () => {
+  try {
+    const access = await requireDashboardAccess();
+
+    if (!access.success) {
+      return {
+        success: false,
+        reservations: [],
+        message: "Unauthorized access.",
+      };
+    }
+
+    const { databases } = createAdminClient();
+
+    const result = await databases.listDocuments(
+      DATABASE_ID,
+      CLINIC_RESERVATIONS_TABLE_ID,
+      [
+        Query.orderAsc("date"),
+        Query.limit(500),
+      ]
+    );
+
+    return {
+      success: true,
+      reservations: result.documents,
+    };
+  } catch (error) {
+    console.error("Get clinic reservations error:", error);
+
+    return {
+      success: false,
+      reservations: [],
+      message: "Failed to retrieve clinic reservations.",
+    };
+  }
+};
+
+export const deleteClinicReservation = async (
+  reservationId: string
+) => {
+  try {
+    const access = await requireDashboardAccess();
+
+    if (!access.success) {
+      return {
+        success: false,
+        message: "Unauthorized access.",
+      };
+    }
+
+    const { databases } = createAdminClient();
+
+    const reservation = (await databases.getDocument(
+      DATABASE_ID,
+      CLINIC_RESERVATIONS_TABLE_ID,
+      reservationId
+    )) as unknown as {
+      date: string;
+    };
+
+    await databases.deleteDocument(
+      DATABASE_ID,
+      CLINIC_RESERVATIONS_TABLE_ID,
+      reservationId
+    );
+
+    await logStaffActivity({
+      action: "DELETE_CLINIC_RESERVATION",
+      description: `Removed clinic reservation for ${reservation.date}.`,
+      targetId: reservationId,
+      targetType: "clinic_reservation",
+    });
+
+    return {
+      success: true,
+      message: "Clinic reservation successfully removed.",
+    };
+  } catch (error) {
+    console.error("Delete clinic reservation error:", error);
+
+    return {
+      success: false,
+      message: "Failed to remove clinic reservation.",
+    };
+  }
+};
+
+
+// ======================================================
 // CREATE APPOINTMENT
 // ======================================================
 
@@ -933,15 +1274,82 @@ export const createAppointment = async ({
       }
     }
 
+    
     // ==========================================
-    // CHECK IF TIME SLOT IS ALREADY BOOKED
+    // CHECK CLINIC RESERVATIONS AND BOOKINGS
     // ==========================================
-    // Teleconsultation has no time slot yet,
-    // so it does not need this check.
+    // Only normal clinic appointments are checked.
+    // Teleconsultation remains unaffected.
 
-    if (
-      !isTeleconsultation
-    ) {
+    if (!isTeleconsultation) {
+      // Extract the date and time.
+      // Supports:
+      // 2026-09-25 2:00 PM
+      // 2026-09-25T14:00:00
+
+      const appointmentDateOnly =
+        appointmentDate.split(/[T ]/)[0];
+
+      const appointmentTime =
+        appointmentDate.includes("T")
+          ? new Date(
+              appointmentDate
+            ).toLocaleTimeString("en-US", {
+              hour: "numeric",
+              minute: "2-digit",
+            })
+          : appointmentDate
+              .slice(appointmentDateOnly.length)
+              .trim();
+
+      // ========================================
+      // CHECK STAFF-RESERVED CLINIC SLOTS
+      // ========================================
+
+      const reservationResult =
+        await databases.listDocuments(
+          DATABASE_ID,
+          CLINIC_RESERVATIONS_TABLE_ID,
+          [
+            Query.equal(
+              "date",
+              [appointmentDateOnly]
+            ),
+            Query.limit(1),
+          ]
+        );
+
+      if (
+        reservationResult.documents.length > 0
+      ) {
+        const reservation =
+          reservationResult.documents[0] as unknown as {
+            isFullDay: boolean;
+            timeSlots?: string | null;
+          };
+
+        const reservedTimes: string[] =
+          reservation.isFullDay
+            ? CLINIC_TIME_SLOTS
+            : JSON.parse(
+                reservation.timeSlots || "[]"
+              );
+
+        if (
+          reservedTimes.includes(appointmentTime)
+        ) {
+          return {
+            success: false,
+            message:
+              "This clinic appointment date and time is unavailable because it has been reserved by the clinic. Please select another time.",
+          };
+        }
+      }
+
+      // ========================================
+      // CHECK IF TIME SLOT IS ALREADY BOOKED
+      // ========================================
+
       const existingAppointments =
         await databases.listDocuments(
           DATABASE_ID,
@@ -954,10 +1362,6 @@ export const createAppointment = async ({
           ]
         );
 
-      // ========================================
-      // SLOT ALREADY EXISTS
-      // ========================================
-
       if (
         existingAppointments.documents.length > 0
       ) {
@@ -968,6 +1372,7 @@ export const createAppointment = async ({
         };
       }
     }
+
 
     // ==========================================
     // CREATE APPOINTMENT
@@ -1090,6 +1495,7 @@ export const createAppointment = async ({
 // GET BOOKED APPOINTMENT TIMES
 // ======================================================
 
+
 export const getBookedAppointmentTimes = async (
   appointmentDate: string
 ) => {
@@ -1171,7 +1577,6 @@ export const getBookedAppointmentTimes = async (
 
         // ======================================
         // FORMAT:
-        //
         // 2026-09-11 8:00 AM
         // ======================================
 
@@ -1201,13 +1606,9 @@ export const getBookedAppointmentTimes = async (
 
         // ======================================
         // FORMAT:
-        //
         // 2026-09-11T08:00:00.000+00:00
         //
-        // IMPORTANT:
-        // Do NOT convert timezone here.
-        // The current appointment data stores
-        // the selected clock time directly.
+        // Do not convert timezone.
         // ======================================
 
         if (
@@ -1266,11 +1667,72 @@ export const getBookedAppointmentTimes = async (
     );
 
     // ==========================================
+    // GET STAFF-RESERVED CLINIC SLOTS
+    // ==========================================
+
+    const reservationResult =
+      await databases.listDocuments(
+        DATABASE_ID,
+        CLINIC_RESERVATIONS_TABLE_ID,
+        [
+          Query.equal(
+            "date",
+            [appointmentDate]
+          ),
+          Query.limit(1),
+        ]
+      );
+
+    if (
+      reservationResult.documents.length > 0
+    ) {
+      const reservation =
+        reservationResult.documents[0] as unknown as {
+          isFullDay: boolean;
+          timeSlots?: string | null;
+        };
+
+      // ========================================
+      // FULL-DAY RESERVATION
+      // ========================================
+
+      if (reservation.isFullDay) {
+        bookedTimes.push(
+          ...CLINIC_TIME_SLOTS
+        );
+
+        console.log(
+          "FULL-DAY CLINIC RESERVATION FOUND"
+        );
+      } else {
+        // ======================================
+        // PARTIAL-DAY RESERVATION
+        // ======================================
+
+        const reservedTimes: string[] =
+          JSON.parse(
+            reservation.timeSlots || "[]"
+          );
+
+        bookedTimes.push(
+          ...reservedTimes
+        );
+
+        console.log(
+          "STAFF-RESERVED TIMES:",
+          reservedTimes
+        );
+      }
+    }
+
+    // ==========================================
     // REMOVE DUPLICATES
     // ==========================================
 
     const uniqueBookedTimes =
-      Array.from(new Set(bookedTimes))
+      Array.from(
+        new Set(bookedTimes)
+      );
 
     console.log(
       "FINAL BOOKED TIMES:",
@@ -1283,8 +1745,7 @@ export const getBookedAppointmentTimes = async (
 
     return {
       success: true,
-      bookedTimes:
-        uniqueBookedTimes,
+      bookedTimes: uniqueBookedTimes,
     };
 
   } catch (error: any) {
@@ -1299,6 +1760,7 @@ export const getBookedAppointmentTimes = async (
     );
   }
 };
+
 
 // ======================================================
 // GET PATIENT NOTIFICATIONS

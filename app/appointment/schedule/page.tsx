@@ -62,6 +62,19 @@ const timeSlots = [
   "4:30 PM",
 ];
 
+// ==========================================
+// GET TODAY'S DATE (PHILIPPINE TIME)
+// ==========================================
+
+const getPhilippineToday = () => {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+};
+
 type PredictionRecord = {
   $id: string;
   $createdAt: string;
@@ -462,13 +475,16 @@ const formatDate = (date?: string) => {
   // ==========================================
 
   const handleDateChange = (value: string) => {
-    if (!value) {
+    // Prevent selecting dates before today (Philippine time)
+    if (value < getPhilippineToday()) {
+      alert("Past appointment dates are not allowed.");
+
       setAppointmentDate("");
       setSelectedTime("");
       setBookedTimes([]);
+
       return;
     }
-
     const date = new Date(`${value}T00:00:00`);
     const day = date.getDay();
 
@@ -509,6 +525,15 @@ const formatDate = (date?: string) => {
         alert(t.selectAppointmentDate);
         return;
       }
+
+      // Prevent submitting an appointment with a past date
+    if (appointmentDate < getPhilippineToday()) {
+      alert("Past appointment dates are not allowed.");
+      setAppointmentDate("");
+      setSelectedTime("");
+      setBookedTimes([]);
+      return;
+    }
 
       if (!selectedTime) {
         alert(t.selectAvailableTime);
@@ -686,15 +711,7 @@ const formatDate = (date?: string) => {
   // MINIMUM DATE
   // ==========================================
 
-  const today = new Date();
-
-  const minDate = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate()
-  )
-    .toISOString()
-    .split("T")[0];
+  const minDate = getPhilippineToday();
 
   // ==========================================
   // PAGE
