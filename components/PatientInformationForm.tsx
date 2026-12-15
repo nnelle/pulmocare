@@ -921,28 +921,74 @@ useEffect(() => {
       // SOMEONE ELSE
       // ==================================================
 
-      if (isSchedulingForOther) {
-        const result = await saveAdditionalPatient({
-          firstName,
-          middleName,
-          lastName,
-          dateOfBirth,
-          gender,
-          phone,
-          address,
-          relationshipToAccount: relationshipToAccount.trim(),
-        });
+      
+        if (isSchedulingForOther) {
+          const result = await saveAdditionalPatient({
+            // PERSONAL INFORMATION
+            firstName,
+            middleName,
+            lastName,
+            suffix,
+            dateOfBirth,
+            gender,
+            civilStatus,
+            nationality,
+            phone,
+            address,
 
-        const patientId = result.patient.$id;
+            // RELATIONSHIP
+            relationshipToAccount: relationshipToAccount.trim(),
 
-        router.push(
-          `/appointment/schedule?patientId=${encodeURIComponent(
-            patientId,
-          )}&patientType=other&appointmentType=${appointmentType}`,
-        );
+            // EMERGENCY CONTACT
+            emergencyContactName,
+            emergencyContactRelationship,
+            emergencyContactPhone,
 
-        return;
-      }
+            // INSURANCE
+            insurance,
+
+            // MEDICAL HISTORY
+            conditions: formatStructuredHistory(
+              conditionSelections,
+              conditionDetails,
+            ),
+
+            allergies: formatStructuredHistory(
+              allergySelections,
+              allergyDetails,
+            ),
+
+            medications,
+
+            previousHospitalization: formatHospitalization(
+              hospitalizationAnswer,
+              hospitalizationDetails,
+            ),
+
+            familyMedicationHistory: formatStructuredHistory(
+              familyHistorySelections,
+              familyHistoryDetails,
+            ),
+
+            additionalInformation,
+
+            // CONSENT
+            privacyConsent,
+            healthInformationConsent,
+            informationAccuracy,
+          });
+
+          const patientId = result.patient.$id;
+
+          router.push(
+            `/appointment/schedule?patientId=${encodeURIComponent(
+              patientId,
+            )}&patientType=other&appointmentType=${appointmentType}`,
+          );
+
+          return;
+        }
+
 
       // ==================================================
       // MYSELF

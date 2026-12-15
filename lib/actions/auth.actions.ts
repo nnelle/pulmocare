@@ -2274,6 +2274,7 @@ export const getAdminAppointments = async () => {
   }
 };
 
+
 // ======================================================
 // GET PATIENT APPOINTMENT DETAILS
 // ======================================================
@@ -2297,14 +2298,43 @@ export const getAdminPatientDetails = async ({
     const { databases } = createAdminClient();
 
     // ==================================================
-    // 1. GET ACTUAL PATIENT INFORMATION
+    // 1. GET ACCOUNT OWNER PROFILE
+    // ==================================================
+
+    const accountOwnerResult = await databases.listDocuments(
+      DATABASE_ID,
+      PROFILE_INFO_TABLE_ID,
+      [
+        Query.equal("userId", [patientId]),
+        Query.limit(1),
+      ]
+    );
+
+    if (accountOwnerResult.documents.length === 0) {
+      throw new Error("Account owner profile not found.");
+    }
+
+    const accountOwner = accountOwnerResult.documents[0];
+
+    const accountOwnerName = [
+      accountOwner.firstName,
+      accountOwner.middleName,
+      accountOwner.lastName,
+      accountOwner.suffix,
+    ]
+      .filter(Boolean)
+      .join(" ") || accountOwner.name || "N/A";
+
+    console.log("ACCOUNT OWNER:", accountOwnerName);
+
+    // ==================================================
+    // 2. GET ACTUAL PATIENT INFORMATION
     // ==================================================
 
     let patient: any = null;
 
     // --------------------------------------------------
     // SOMEONE ELSE
-    // --------------------------------------------------
     // patientId = account owner
     // patientRecordId = actual patient
     // --------------------------------------------------
@@ -2317,124 +2347,71 @@ export const getAdminPatientDetails = async ({
           patientRecordId
         );
 
-        console.log(
-          "ADMIN PATIENT SOURCE: patients TABLE"
-        );
-
-        console.log(
-          "PATIENT RECORD ID:",
-          patientRecordId
-        );
+        console.log("ADMIN PATIENT SOURCE: patients TABLE");
+        console.log("PATIENT RECORD ID:", patientRecordId);
 
       } catch (error) {
-        console.error(
-          "ADDITIONAL PATIENT LOOKUP ERROR:",
-          error
-        );
+        console.error("ADDITIONAL PATIENT LOOKUP ERROR:", error);
 
-        throw new Error(
-          "The patient record could not be found."
-        );
+        throw new Error("The patient record could not be found.");
       }
     }
 
     // --------------------------------------------------
     // MYSELF
-    // --------------------------------------------------
-    // No patientRecordId means the appointment
-    // belongs to the account holder.
+    // No patientRecordId means the account owner is
+    // also the actual patient.
     // --------------------------------------------------
 
     else {
-      const profileResult =
-        await databases.listDocuments(
-          DATABASE_ID,
-          PROFILE_INFO_TABLE_ID,
-          [
-            Query.equal(
-              "userId",
-              [patientId]
-            ),
-            Query.limit(1),
-          ]
-        );
+      patient = accountOwner;
 
-      if (
-        profileResult.documents.length === 0
-      ) {
-        throw new Error(
-          "Patient profile not found."
-        );
-      }
-
-      patient =
-        profileResult.documents[0];
-
-      console.log(
-        "ADMIN PATIENT SOURCE: profile_info"
-      );
-
-      console.log(
-        "ACCOUNT ID:",
-        patientId
-      );
+      console.log("ADMIN PATIENT SOURCE: profile_info");
+      console.log("ACCOUNT ID:", patientId);
     }
 
     // ==================================================
-    // 2. GET PRE-DIAGNOSIS RESULT
+    // 3. GET PRE-DIAGNOSIS RESULT
     // ==================================================
 
     let preDiagnosis = null;
 
     if (prediagnosisResultId) {
       try {
-        const prediction =
-          await databases.getDocument(
-            DATABASE_ID,
-            PREDICTION_HISTORY_TABLE_ID,
-            prediagnosisResultId
-          );
-
-        preDiagnosis = prediction;
-
-      } catch (error) {
-        console.error(
-          "PRE-DIAGNOSIS RESULT ERROR:",
-          error
+        preDiagnosis = await databases.getDocument(
+          DATABASE_ID,
+          PREDICTION_HISTORY_TABLE_ID,
+          prediagnosisResultId
         );
 
+      } catch (error) {
+        console.error("PRE-DIAGNOSIS RESULT ERROR:", error);
         preDiagnosis = null;
       }
     }
 
     // ==================================================
-    // 3. GET CURRENT APPOINTMENT
+    // 4. GET CURRENT APPOINTMENT
     // ==================================================
 
     let appointment = null;
 
     if (appointmentId) {
       try {
-        appointment =
-          await databases.getDocument(
-            DATABASE_ID,
-            APPOINTMENT_TABLE_ID,
-            appointmentId
-          );
-
-      } catch (error) {
-        console.error(
-          "APPOINTMENT DETAILS ERROR:",
-          error
+        appointment = await databases.getDocument(
+          DATABASE_ID,
+          APPOINTMENT_TABLE_ID,
+          appointmentId
         );
 
+      } catch (error) {
+        console.error("APPOINTMENT DETAILS ERROR:", error);
         appointment = null;
       }
     }
 
-    
     // ==================================================
-    // 4. RECORD PATIENT VIEW ACTIVITY
+    // 5. RECORD PATIENT VIEW ACTIVITY
     // ==================================================
 
     try {
@@ -2447,54 +2424,42 @@ export const getAdminPatientDetails = async ({
         targetType: "patient",
         description: "Viewed patient details.",
       });
+
     } catch (error) {
-      console.error(
-        "FAILED TO RECORD PATIENT VIEW:",
-        error
-      );
+      console.error("FAILED TO RECORD PATIENT VIEW:", error);
     }
 
     // ==================================================
-    // 5. RETURN PATIENT DETAILS
+    // 6. RETURN PATIENT DETAILS
     // ==================================================
 
     return {
       success: true,
 
+      // Account owner's name
+      accountOwnerName,
+
       patient: {
-        firstName:
-          patient.firstName || "",
-
-        middleName:
-          patient.middleName || "",
-
-        lastName:
-          patient.lastName || "",
-
-        suffix:
-          patient.suffix || "",
+        firstName: patient.firstName || "",
+        middleName: patient.middleName || "",
+        lastName: patient.lastName || "",
+        suffix: patient.suffix || "",
 
         phone:
           patient.phone ||
           patient.contactNumber ||
           "",
 
-        dateOfBirth:
-          patient.dateOfBirth || "",
+        dateOfBirth: patient.dateOfBirth || "",
 
         gender:
           patient.gender ||
           patient.sex ||
           "",
 
-        civilStatus:
-          patient.civilStatus || "",
-
-        nationality:
-          patient.nationality || "",
-
-        address:
-          patient.address || "",
+        civilStatus: patient.civilStatus || "",
+        nationality: patient.nationality || "",
+        address: patient.address || "",
 
         emergencyContactName:
           patient.emergencyContactName || "",
@@ -2505,17 +2470,10 @@ export const getAdminPatientDetails = async ({
         emergencyContactPhone:
           patient.emergencyContactPhone || "",
 
-        insurance:
-          patient.insurance || "",
-
-        conditions:
-          patient.conditions || "",
-
-        allergies:
-          patient.allergies || "",
-
-        medications:
-          patient.medications || "",
+        insurance: patient.insurance || "",
+        conditions: patient.conditions || "",
+        allergies: patient.allergies || "",
+        medications: patient.medications || "",
 
         previousHospitalization:
           patient.previousHospitalization || "",
@@ -2527,39 +2485,34 @@ export const getAdminPatientDetails = async ({
           patient.additionalInformation || "",
 
         relationshipToAccount:
-          patient.relationShipToAccount || "",
+          patient.relationshipToAccount || "",
       },
 
       preDiagnosis,
 
-        appointment: appointment
-          ? (() => {
-              const {
-                finalFindings,
-                treatment,
-                recommendations,
-                ...appointmentDetails
-              } = appointment as any;
+      appointment: appointment
+        ? (() => {
+            const {
+              finalFindings,
+              treatment,
+              recommendations,
+              ...appointmentDetails
+            } = appointment as any;
 
-              return isDoctor
-                ? {
-                    ...appointmentDetails,
-                    finalFindings: finalFindings || "",
-                    treatment: treatment || "",
-                    recommendations: recommendations || "",
-                  }
-                : appointmentDetails;
-            })()
-          : null,
+            return isDoctor
+              ? {
+                  ...appointmentDetails,
+                  finalFindings: finalFindings || "",
+                  treatment: treatment || "",
+                  recommendations: recommendations || "",
+                }
+              : appointmentDetails;
+          })()
+        : null,
     };
 
-    
-
   } catch (error: any) {
-    console.error(
-      "GET ADMIN PATIENT DETAILS ERROR:",
-      error
-    );
+    console.error("GET ADMIN PATIENT DETAILS ERROR:", error);
 
     throw new Error(
       error?.message ||
@@ -2567,6 +2520,7 @@ export const getAdminPatientDetails = async ({
     );
   }
 };
+
 
 // ======================================================
 // UPDATE APPOINTMENT STATUS
@@ -3778,25 +3732,62 @@ export const saveAdditionalPatient = async ({
   firstName,
   middleName,
   lastName,
+  suffix,
   dateOfBirth,
   gender,
+  civilStatus,
+  nationality,
   phone,
   address,
   relationshipToAccount,
+
+  emergencyContactName,
+  emergencyContactRelationship,
+  emergencyContactPhone,
+
+  insurance,
+
+  conditions,
+  allergies,
+  medications,
+  previousHospitalization,
+  familyMedicationHistory,
+  additionalInformation,
+
+  privacyConsent,
+  healthInformationConsent,
+  informationAccuracy,
 }: {
   firstName: string;
   middleName: string;
   lastName: string;
+  suffix: string;
   dateOfBirth: string;
   gender: string;
+  civilStatus: string;
+  nationality: string;
   phone: string;
   address: string;
   relationshipToAccount: string;
+
+  emergencyContactName: string;
+  emergencyContactRelationship: string;
+  emergencyContactPhone: string;
+
+  insurance: string;
+
+  conditions: string;
+  allergies: string;
+  medications: string;
+  previousHospitalization: string;
+  familyMedicationHistory: string;
+  additionalInformation: string;
+
+  privacyConsent: boolean;
+  healthInformationConsent: boolean;
+  informationAccuracy: boolean;
 }) => {
   try {
-    console.log("=================================");
-    console.log("SAVE ADDITIONAL PATIENT");
-
     const { databases } = createAdminClient();
 
     const user = await getCurrentUser();
@@ -3805,36 +3796,59 @@ export const saveAdditionalPatient = async ({
       throw new Error("You must be logged in.");
     }
 
-    console.log("ACCOUNT ID:", user.$id);
-
     const patient = await databases.createDocument(
       DATABASE_ID,
       PATIENTS_TABLE_ID,
       ID.unique(),
       {
+        // ACCOUNT AND RELATIONSHIP
         accountId: user.$id,
+        relationshipToAccount,
+
+        // PERSONAL INFORMATION
         firstName,
-        lastName,
         middleName,
+        lastName,
+        suffix,
         dateOfBirth,
         sex: gender,
+        civilStatus,
+        nationality,
         contactNumber: phone,
         address,
-        relationshipToAccount: relationshipToAccount,
+
+        // EMERGENCY CONTACT
+        emergencyContactName,
+        emergencyContactRelationship,
+        emergencyContactPhone,
+
+        // INSURANCE
+        insurance,
+
+        // MEDICAL HISTORY
+        conditions,
+        allergies,
+        medications,
+        previousHospitalization,
+        familyMedicationHistory,
+        additionalInformation,
+
+        // CONSENT
+        privacyConsent,
+        healthInformationConsent,
+        informationAccuracy,
+        consentDate: new Date().toISOString(),
       }
     );
 
-    console.log("ADDITIONAL PATIENT CREATED:", patient);
-    console.log("=================================");
+    console.log("ADDITIONAL PATIENT CREATED:", patient.$id);
 
     return {
       success: true,
       patient,
     };
   } catch (error: any) {
-    console.error("=================================");
     console.error("SAVE ADDITIONAL PATIENT ERROR:", error);
-    console.error("=================================");
 
     throw new Error(
       error?.message ||
@@ -3842,6 +3856,7 @@ export const saveAdditionalPatient = async ({
     );
   }
 };
+
 
 // ======================================================
 // GET PRE-DIAGNOSIS HISTORY

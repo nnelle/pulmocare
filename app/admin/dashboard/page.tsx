@@ -175,6 +175,92 @@ const formatConsultationTime = (value?: string | null) => {
   return `${displayHour}:${minute} ${period}`;
 };
 
+type DateFilterPeriod = "day" | "week" | "month" | "quarter" | "year";
+
+const formatDateKey = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+};
+
+const getDateRange = ({
+  period,
+  date,
+  month,
+  year,
+  week,
+  quarter,
+}: {
+  period: DateFilterPeriod;
+  date: string;
+  month: string;
+  year: string;
+  week: string;
+  quarter: string;
+}) => {
+  let startDate: Date;
+  let endDate: Date;
+
+  const selectedYear = Number(year);
+  const selectedMonth = Number(month);
+
+  if (period === "day") {
+    if (!date) return null;
+
+    const [y, m, d] = date.split("-").map(Number);
+    startDate = new Date(y, m - 1, d);
+    endDate = new Date(y, m - 1, d);
+  } else {
+    if (!selectedYear) return null;
+
+    switch (period) {
+      case "week": {
+        if (!selectedMonth || !week) return null;
+
+        const firstDay = (Number(week) - 1) * 7 + 1;
+        const lastDay = Math.min(
+          firstDay + 6,
+          new Date(selectedYear, selectedMonth, 0).getDate()
+        );
+
+        startDate = new Date(selectedYear, selectedMonth - 1, firstDay);
+        endDate = new Date(selectedYear, selectedMonth - 1, lastDay);
+        break;
+      }
+
+      case "month":
+        if (!selectedMonth) return null;
+        startDate = new Date(selectedYear, selectedMonth - 1, 1);
+        endDate = new Date(selectedYear, selectedMonth, 0);
+        break;
+
+      case "quarter": {
+        if (!quarter) return null;
+
+        const startMonth = (Number(quarter) - 1) * 3;
+        startDate = new Date(selectedYear, startMonth, 1);
+        endDate = new Date(selectedYear, startMonth + 3, 0);
+        break;
+      }
+
+      case "year":
+        startDate = new Date(selectedYear, 0, 1);
+        endDate = new Date(selectedYear, 11, 31);
+        break;
+
+      default:
+        return null;
+    }
+  }
+
+  return {
+    start: formatDateKey(startDate),
+    end: formatDateKey(endDate),
+  };
+};
+
 const getStatusClass = (status: string) => {
   switch (status) {
     case "Approved":
@@ -280,7 +366,22 @@ const AdminDashboard = () => {
 
   const [searchQuery, setSearchQuery] = useState("");
 
+  const [searchPeriod, setSearchPeriod] =
+    useState<DateFilterPeriod>("day");
+
   const [searchDate, setSearchDate] = useState("");
+
+  const [searchMonth, setSearchMonth] = useState(
+    String(new Date().getMonth() + 1).padStart(2, "0")
+  );
+
+  const [searchYear, setSearchYear] = useState(
+    String(new Date().getFullYear())
+  );
+
+  const [searchWeek, setSearchWeek] = useState("1");
+
+  const [searchQuarter, setSearchQuarter] = useState("1");
 
   const [removeMessage, setRemoveMessage] = useState("");
 
@@ -614,63 +715,116 @@ const AdminDashboard = () => {
   
 const normalizedSearch = searchQuery.trim().toLowerCase();
 
-const filteredAppointments = appointments.filter((appointment) => {
-  // Text search
-  const matchesText =
-    !normalizedSearch ||
-    [
-      appointment.patient,
-      appointment.service,
-      appointment.appointment,
-      appointment.status,
-      appointment.reason,
-      appointment.preDiagnosis,
-      appointment.paymentStatus,
-      appointment.paymentReference,
-    ].some((value) =>
-      String(value || "")
-        .toLowerCase()
-        .includes(normalizedSearch)
-    );
+const dateFilterActive =
+  searchPeriod === "day"
+    ? Boolean(searchDate)
+    : true;
 
-    // Date search: compare only the YYYY-MM-DD portion.
-    // Supports "2026-09-23 8:00 AM" and ISO date strings.
-    const rawAppointmentDate = String(
-      appointment.appointment || ""
-    ).trim();
+const selectedDateRange = dateFilterActive
+  ? getDateRange({
+      period: searchPeriod,
+      date: searchDate,
+      month: searchMonth,
+      year: searchYear,
+      week: searchWeek,
+      quarter: searchQuarter,
+    })
+  : null;
 
-    const normalizedAppointmentDate =
-      rawAppointmentDate.match(/^\d{4}-\d{2}-\d{2}/)?.[0] || "";
 
-    const matchesDate =
-      !searchDate || normalizedAppointmentDate === searchDate;
+  const availableYears = Array.from(
+    new Set([
+      new Date().getFullYear(),
+      ...appointments
+        .map((appointment) => {
+          const date =
+            appointment.service === "Teleconsultation"
+              ? appointment.consultationDate
+              : appointment.appointment;
 
-    // Hide removed records only when no search filters are active.
-    // Searching by date or text includes removed records.
-    const hasActiveSearch = Boolean(normalizedSearch || searchDate);
+          const match = String(date || "").match(
+            /^(\d{4})-\d{1,2}-\d{1,2}/
+          );
 
-    const matchesVisibility =
-      hasActiveSearch || !appointment.isRemoved;
+          return match ? Number(match[1]) : null;
+        })
+        .filter((year): year is number => year !== null),
+    ])
+  ).sort((a, b) => b - a);
 
-      return matchesText && matchesDate && matchesVisibility;
-      }).sort((a, b) => {
-        // Unread appointments come first.
-        if (a.isViewed !== b.isViewed) {
-          return a.isViewed ? 1 : -1;
+
+
+  const filteredAppointments = appointments
+    .filter((appointment) => {
+      const matchesText =
+        !normalizedSearch ||
+        [
+          appointment.patient,
+          appointment.service,
+          appointment.appointment,
+          appointment.consultationDate,
+          appointment.status,
+          appointment.reason,
+          appointment.preDiagnosis,
+          appointment.paymentStatus,
+          appointment.paymentReference,
+        ].some((value) =>
+          String(value || "").toLowerCase().includes(normalizedSearch)
+        );
+
+      // Use the correct date depending on the appointment service.
+      const rawAppointmentDate = String(
+        appointment.service === "Teleconsultation"
+          ? appointment.consultationDate || ""
+          : appointment.appointment || ""
+      ).trim();
+
+      // Normalize date to YYYY-MM-DD.
+      const normalizedAppointmentDate = (() => {
+        const match = rawAppointmentDate.match(
+          /^(\d{4})-(\d{1,2})-(\d{1,2})/
+        );
+
+        if (!match) return "";
+
+        const [, year, month, day] = match;
+
+        return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+      })();
+
+      // Apply date filtering to BOTH Clinic and Teleconsultation.
+      const matchesDate = (() => {
+        if (!dateFilterActive) return true;
+
+        if (!selectedDateRange || !normalizedAppointmentDate) {
+          return false;
         }
 
-        // Within each group, show the most recently updated first.
-        const dateA = new Date(
-          a.updatedAt || a.createdAt
-        ).getTime();
+        return (
+          normalizedAppointmentDate >= selectedDateRange.start &&
+          normalizedAppointmentDate <= selectedDateRange.end
+        );
+      })();
 
-        const dateB = new Date(
-          b.updatedAt || b.createdAt
-        ).getTime();
+      const hasActiveSearch = Boolean(
+        normalizedSearch || dateFilterActive
+      );
 
-        return dateB - dateA;
-      });
+      const matchesVisibility =
+        hasActiveSearch || !appointment.isRemoved;
 
+      return matchesText && matchesDate && matchesVisibility;
+    })
+    .sort((a, b) => {
+      if (a.isViewed !== b.isViewed) {
+        return a.isViewed ? 1 : -1;
+      }
+
+      const dateA = new Date(a.updatedAt || a.createdAt).getTime();
+      const dateB = new Date(b.updatedAt || b.createdAt).getTime();
+
+      return dateB - dateA;
+    });
 
   /*
   |--------------------------------------------------------------------------
@@ -1127,7 +1281,7 @@ const filteredAppointments = appointments.filter((appointment) => {
 
             <div className="border-b border-gray-100 px-4 py-3 dark:border-dark-500">
 
-              <div className="grid grid-cols-1 items-center gap-5 md:grid-cols-2">
+              <div className="grid grid-cols-1 items-center gap-5 md:grid-cols-[0.8fr_1.5fr]">
 
                 {/* LEFT: TITLE */}
 
@@ -1143,7 +1297,7 @@ const filteredAppointments = appointments.filter((appointment) => {
 
                 {/* RIGHT: SEARCH */}
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-[0.75fr_1.25fr] items-center gap-3">
 
                 {/* PATIENT / TEXT SEARCH */}
 
@@ -1170,46 +1324,88 @@ const filteredAppointments = appointments.filter((appointment) => {
                   )}
                 </div>
 
-                {/* DATE SEARCH */}
+               {/* DATE FILTER */}
+<div className="flex w-full flex-nowrap items-center gap-1 overflow-x-auto">
 
-                <div className="relative">
-                  <input
-                    type="date"
-                    value={searchDate}
-                    onChange={(event) =>
-                      setSearchDate(event.target.value)
-                    }
-                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-900 outline-none transition focus:border-red-400 focus:ring-2 focus:ring-red-100 dark:border-dark-500 dark:bg-dark-300 dark:text-white dark:focus:border-red-700 dark:focus:ring-red-900/30"
-                    aria-label="Search appointments by date"
-                  />
+  <select
+    value={searchPeriod}
+    onChange={(event) =>
+      setSearchPeriod(event.target.value as DateFilterPeriod)
+    }
+    className="w-28 rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs dark:border-dark-500 dark:bg-dark-300 dark:text-white"
+  >
+    <option value="day">Daily</option>
+    <option value="week">Weekly</option>
+    <option value="month">Monthly</option>
+    <option value="quarter">Quarterly</option>
+    <option value="year">Yearly</option>
+  </select>
 
-                  {searchDate && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchDate("")}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-                      aria-label="Clear date"
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
+  {searchPeriod === "day" && (
+    <input
+      type="date"
+      value={searchDate}
+      onChange={(event) => setSearchDate(event.target.value)}
+      className="w-36 rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs dark:border-dark-500 dark:bg-dark-300 dark:text-white"
+    />
+  )}
+
+  {(searchPeriod === "week" || searchPeriod === "month") && (
+    <select
+      value={searchMonth}
+      onChange={(event) => setSearchMonth(event.target.value)}
+      className="w-28 rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs dark:border-dark-500 dark:bg-dark-300 dark:text-white"
+    >
+      {Array.from({ length: 12 }, (_, i) => (
+        <option key={i + 1} value={String(i + 1).padStart(2, "0")}>
+          {new Date(2000, i).toLocaleString("en", { month: "short" })}
+        </option>
+      ))}
+    </select>
+  )}
+
+  {searchPeriod !== "day" && (
+    <select
+      value={searchYear}
+      onChange={(event) => setSearchYear(event.target.value)}
+      className="w-20 rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs dark:border-dark-500 dark:bg-dark-300 dark:text-white"
+    >
+      {availableYears.map((year) => (
+        <option key={year} value={year}>{year}</option>
+      ))}
+    </select>
+  )}
+
+  {searchPeriod === "week" && (
+    <select
+      value={searchWeek}
+      onChange={(event) => setSearchWeek(event.target.value)}
+      className="w-28 rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs dark:border-dark-500 dark:bg-dark-300 dark:text-white"
+    >
+      <option value="1">Week 1</option>
+      <option value="2">Week 2</option>
+      <option value="3">Week 3</option>
+      <option value="4">Week 4</option>
+    </select>
+  )}
+
+  {searchPeriod === "quarter" && (
+    <select
+      value={searchQuarter}
+      onChange={(event) => setSearchQuarter(event.target.value)}
+      className="w-28 rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs dark:border-dark-500 dark:bg-dark-300 dark:text-white"
+    >
+      <option value="1">Quarter 1</option>
+      <option value="2">Quarter 2</option>
+      <option value="3">Quarter 3</option>
+      <option value="4">Quarter 4</option>
+    </select>
+  )}
+
+</div>
 
               </div>
-
-              {(searchQuery.trim() || searchDate) && (
-                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                  {searchDate
-                    ? `Showing appointments for ${new Date(
-                        `${searchDate}T00:00:00`
-                      ).toLocaleDateString("en-US", {
-                        month: "long",
-                        day: "numeric",
-                        year: "numeric",
-                      })}.`
-                    : "Searching all appointment records, including removed records."}
-                </p>
-              )}
+               
 
               </div>
 
@@ -1247,7 +1443,7 @@ const filteredAppointments = appointments.filter((appointment) => {
                 <div className="flex h-64 items-center justify-center">
 
                   <p className="text-sm text-gray-500 dark:text-gray-400">
-                    {searchQuery.trim()
+                    {searchQuery.trim() || dateFilterActive
                       ? "No matching appointment records found."
                       : "No active appointment records found."}
                   </p>

@@ -130,6 +130,25 @@ const navItems = [
     ),
   },
   {
+  label: "Manage Clinic Availability",
+  href: "/admin/clinic-availability",
+  icon: (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        className="h-5 w-5"
+      >
+        <rect x="3" y="4" width="18" height="17" rx="2" />
+        <path d="M16 2v4" />
+        <path d="M8 2v4" />
+        <path d="M3 10h18" />
+        <path d="m9 16 2 2 4-4" />
+      </svg>
+    ),
+  },
+  {
   label: "Register New Patient",
   href: "/register",
   icon: (
@@ -677,6 +696,11 @@ const Navbar = () => {
           <div className="flex flex-col gap-1.5">
             {navItems
               .filter((item) => {
+
+                // Manage Clinic Availability: admin and doctor only
+                if (item.label === "Manage Clinic Availability") {
+                  return userRole === "admin" || userRole === "doctor";
+                }
                 // Activity Logs: doctor only (existing permission)
                 if (item.label === "Activity Logs") {
                   return userRole === "doctor";

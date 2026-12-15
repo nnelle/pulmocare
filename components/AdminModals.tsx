@@ -666,6 +666,26 @@ const AdminModals = ({
                     .filter(Boolean)
                     .join(" ")}
                 </h3>
+
+                {selectedPatient.patient?.relationshipToAccount && (
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <PatientDetailItem
+                      label="Relationship to Account Owner"
+                      value={
+                        selectedPatient.patient?.relationshipToAccount
+                          ? selectedPatient.patient.relationshipToAccount
+                              .replace(/_/g, " ")
+                              .replace(/\b\w/g, (char: string) => char.toUpperCase())
+                          : "Account Holder"
+                      }
+                    />
+
+                    <PatientDetailItem
+                      label="Account Owner"
+                      value={selectedPatient.accountOwnerName || "N/A"}
+                    />
+                  </div>
+                )}
               </div>
 
               <section className="mb-6">
