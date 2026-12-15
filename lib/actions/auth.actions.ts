@@ -2314,16 +2314,17 @@ export const getAdminPatientDetails = async ({
       throw new Error("Account owner profile not found.");
     }
 
-    const accountOwner = accountOwnerResult.documents[0];
+   const accountOwner: Record<string, any> =
+    accountOwnerResult.documents[0] as Record<string, any>;
 
-    const accountOwnerName = [
-      accountOwner.firstName,
-      accountOwner.middleName,
-      accountOwner.lastName,
-      accountOwner.suffix,
-    ]
-      .filter(Boolean)
-      .join(" ") || accountOwner.name || "N/A";
+  const accountOwnerName = [
+    accountOwner["firstName"],
+    accountOwner["middleName"],
+    accountOwner["lastName"],
+    accountOwner["suffix"],
+  ]
+    .filter(Boolean)
+    .join(" ") || accountOwner["name"] || "N/A";
 
     console.log("ACCOUNT OWNER:", accountOwnerName);
 
