@@ -329,7 +329,54 @@ passwordMismatch: "Passwords do not match.",
 
   done: "Done",
 
+  greeting: "Hello, {name}.",
 
+  chooseAction: "Choose an option to get started.",
+
+  preDiagnosisLabel: "Symptom Check",
+  preDiagnosisTitle: "Check your symptoms",
+
+  startCheck: "Start symptom check",
+
+  appointmentLabel: "Healthcare Visit",
+  appointmentTitle: "Book an appointment",
+  appointmentDescription: "Choose a service and schedule a visit that works for you. You can also arrange a teleconsultation when available.",
+  bookAppointment: "Book an appointment",
+
+  careAtAGlance: "Your care at a glance",
+  careAtAGlanceDescription: "PulmoCare brings your symptom checking and appointment needs together in one convenient place.",
+  symptomCheck: "Symptom Check",
+  symptomCheckShort: "Guided questions based on your symptoms.",
+  appointments: "Appointments",
+  appointmentsShort: "Manage your healthcare visits easily.",
+  healthProfile: "Health Profile",
+  healthProfileShort: "Keep important health information organized.",
+
+  careYouCanTrust: "Care you can trust",
+  healthStarts: "Your health deserves thoughtful care.",
+  healthStartsDescription: "PulmoCare is designed to make the first steps of seeking care easier. Whether you are checking symptoms or preparing for a clinic visit, the goal is to give you a clearer and more organized experience.",
+
+  stepOneTitle: "Tell us what you are experiencing",
+  stepOneDescription: "Describe your symptoms or answer the guided questions.",
+  stepTwoTitle: "Review your preliminary result",
+  stepTwoDescription: "Use the result as guidance, not as a replacement for professional medical advice.",
+  stepThreeTitle: "Take the next step",
+  stepThreeDescription: "Book an appointment or seek appropriate medical attention when needed.",
+
+  servicesLabel: "Healthcare services",
+  servicesTitle: "Support for your healthcare journey",
+  
+  services: {
+    appointment: "Clinic Appointment",
+    appointmentDescription: "Schedule a visit with our healthcare team.",
+    teleconsultation: "Teleconsultation",
+    teleconsultationDescription: "Talk with a healthcare professional remotely.",
+    records: "Health Information",
+    recordsDescription: "Keep your personal healthcare information organized."
+  },
+
+  partnersLabel: "Community & healthcare partners",
+  partnersTitle: "Working together for better care"
     
 };
 

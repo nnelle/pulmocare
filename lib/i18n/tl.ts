@@ -332,6 +332,54 @@ passwordMismatch: "Hindi magkapareho ang mga password.",
 
   done: "Tapos",
 
+    greeting: "Kumusta, {name}.",
+
+  chooseAction: "Pumili ng opsyon upang makapagsimula.",
+
+  preDiagnosisLabel: "Pagsusuri ng Sintomas",
+  preDiagnosisTitle: "Suriin ang iyong mga sintomas",
+
+  startCheck: "Simulan ang pagsusuri",
+
+  appointmentLabel: "Pagpapatingin",
+  appointmentTitle: "Mag-book ng appointment",
+  appointmentDescription: "Pumili ng serbisyo at magtakda ng iskedyul na angkop sa iyo. Maaari ka ring magpa-telekonsultasyon kung mayroon nito.",
+  bookAppointment: "Mag-book ng appointment",
+
+  careAtAGlance: "Pangkalahatang pangangalaga sa iyong kalusugan",
+  careAtAGlanceDescription: "Pinagsasama ng PulmoCare ang pagsusuri ng sintomas at pamamahala ng appointment sa iisang madaling gamitin na lugar.",
+  symptomCheck: "Pagsusuri ng Sintomas",
+  symptomCheckShort: "Mga gabay na tanong batay sa iyong mga sintomas.",
+  appointments: "Mga Appointment",
+  appointmentsShort: "Madaling pamahalaan ang iyong mga pagpapatingin.",
+  healthProfile: "Impormasyon sa Kalusugan",
+  healthProfileShort: "Ayusin at panatilihing ligtas ang mahahalagang impormasyon tungkol sa iyong kalusugan.",
+
+  careYouCanTrust: "Pangangalagang mapagkakatiwalaan",
+  healthStarts: "Karapat-dapat ang iyong kalusugan sa maingat na pangangalaga.",
+  healthStartsDescription: "Dinisenyo ang PulmoCare upang gawing mas madali ang mga unang hakbang sa paghahanap ng pangangalagang medikal. Maaari mong suriin ang iyong mga sintomas o maghanda para sa pagbisita sa klinika.",
+
+  stepOneTitle: "Ibahagi ang iyong nararamdaman",
+  stepOneDescription: "Ilarawan ang iyong mga sintomas o sagutin ang mga gabay na tanong.",
+  stepTwoTitle: "Tingnan ang iyong paunang resulta",
+  stepTwoDescription: "Gamitin ang resulta bilang gabay lamang. Hindi ito kapalit ng payo ng isang kwalipikadong propesyonal sa kalusugan.",
+  stepThreeTitle: "Gawin ang susunod na hakbang",
+  stepThreeDescription: "Mag-book ng appointment o humingi ng naaangkop na tulong medikal kung kinakailangan.",
+
+  servicesLabel: "Mga serbisyong pangkalusugan",
+  servicesTitle: "Suporta para sa iyong pangangalagang pangkalusugan",
+
+  services: {
+    appointment: "Appointment sa Klinika",
+    appointmentDescription: "Magtakda ng pagbisita kasama ang aming pangkat ng mga propesyonal sa kalusugan.",
+    teleconsultation: "Telekonsultasyon",
+    teleconsultationDescription: "Makipag-usap sa isang propesyonal sa kalusugan kahit nasaan ka.",
+    records: "Impormasyon sa Kalusugan",
+    recordsDescription: "Panatilihing maayos ang iyong personal na impormasyon sa kalusugan."
+  },
+
+  partnersLabel: "Mga katuwang sa komunidad at pangangalagang pangkalusugan",
+  partnersTitle: "Pagtutulungan para sa mas mahusay na pangangalaga"
 
 };
 

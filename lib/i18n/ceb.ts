@@ -331,6 +331,55 @@ passwordMismatch: "Dili magkapareho ang mga password.",
 
   done: "Done",
 
+    greeting: "Kumusta, {name}.",
+
+  chooseAction: "Pagpili og opsyon aron makasugod.",
+
+  preDiagnosisLabel: "Pagsusi sa mga Sintomas",
+  preDiagnosisTitle: "Susihon ang imong mga sintomas",
+
+  startCheck: "Sugdi ang pagsusi",
+
+  appointmentLabel: "Pagpakonsulta",
+  appointmentTitle: "Pag-book og appointment",
+  appointmentDescription: "Pagpili og serbisyo ug iskedyul nga angay kanimo. Mahimo usab kang magpa-telekonsultasyon kung adunay magamit nga serbisyo.",
+  bookAppointment: "Pag-book og appointment",
+
+  careAtAGlance: "Kinatibuk-ang pag-atiman sa imong panglawas",
+  careAtAGlanceDescription: "Gihiusa sa PulmoCare ang pagsusi sa mga sintomas ug pagdumala sa appointment sa usa ka sayon gamiton nga lugar.",
+  symptomCheck: "Pagsusi sa mga Sintomas",
+  symptomCheckShort: "Mga pangutana nga mogiya base sa imong mga sintomas.",
+  appointments: "Mga Appointment",
+  appointmentsShort: "Sayon nga pagdumala sa imong mga iskedyul sa konsultasyon.",
+  healthProfile: "Impormasyon sa Panglawas",
+  healthProfileShort: "Hupti nga hapsay ang imong importanteng impormasyon sa panglawas.",
+
+  careYouCanTrust: "Pag-atiman nga kasaligan",
+  healthStarts: "Ang imong panglawas angayan sa maampingong pag-atiman.",
+  healthStartsDescription: "Gidisenyo ang PulmoCare aron mas sayon ang unang mga lakang sa pagpangita og medikal nga tabang. Mahimo nimong susihon ang imong mga sintomas o mangandam alang sa pagbisita sa klinika.",
+
+  stepOneTitle: "Isulti kanamo ang imong gibati",
+  stepOneDescription: "Ihulagway ang imong mga sintomas o tubaga ang mga pangutana nga mogiya kanimo.",
+  stepTwoTitle: "Susiha ang imong pasiunang resulta",
+  stepTwoDescription: "Gamita ang resulta isip giya lamang. Dili kini kapuli sa tambag sa kwalipikadong propesyonal sa panglawas.",
+  stepThreeTitle: "Buhata ang sunod nga lakang",
+  stepThreeDescription: "Pag-book og appointment o pangayo og angay nga medikal nga tabang kung gikinahanglan.",
+
+  servicesLabel: "Mga serbisyo sa panglawas",
+  servicesTitle: "Suporta alang sa imong pag-atiman sa panglawas",
+ 
+  services: {
+    appointment: "Appointment sa Klinika",
+    appointmentDescription: "Pag-iskedyul og pagbisita uban sa among grupo sa mga propesyonal sa panglawas.",
+    teleconsultation: "Telekonsultasyon",
+    teleconsultationDescription: "Pakigsulti sa usa ka propesyonal sa panglawas bisan asa ka.",
+    records: "Impormasyon sa Panglawas",
+    recordsDescription: "Hupti nga organisado ang imong personal nga impormasyon sa panglawas."
+  },
+
+  partnersLabel: "Mga kauban sa komunidad ug panglawas",
+  partnersTitle: "Panaghiusa alang sa mas maayong pag-atiman"
+
 };
 
 export default ceb;
