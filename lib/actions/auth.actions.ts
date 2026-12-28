@@ -44,6 +44,13 @@ const ACTIVITY_LOGS_TABLE_ID =
 const CLINIC_RESERVATIONS_TABLE_ID =
   process.env.CLINIC_RESERVATIONS_TABLE_ID!;
 
+
+console.log("APPWRITE ENVIRONMENT CHECK:", {
+  databaseId: !!DATABASE_ID,
+  appointmentTableId: !!APPOINTMENT_TABLE_ID,
+  clinicReservationsTableId: !!CLINIC_RESERVATIONS_TABLE_ID,
+});
+
 // ======================================================
 // CREATE APPWRITE ADMIN CLIENT
 // ======================================================
