@@ -1,5 +1,8 @@
 "use client";
 
+import { philippines } from "@ianlabicani/geoph-lite";
+import nationalities from "i18n-nationality";
+import enLocale from "i18n-nationality/langs/en.json";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Cookies from "js-cookie";
@@ -27,7 +30,15 @@ import PatientTopbar from "./PatientTopbar";
 import Footer from "./Footer";
 import React from "react";
 
+nationalities.registerLocale(enLocale);
+
 type Language = "en" | "tl" | "ceb";
+
+type PSGCOption = {
+  psgc_code: string;
+  name: string;
+  type?: "city" | "municipality";
+};
 
 type PatientProfile = {
   $id: string;
@@ -102,6 +113,7 @@ const translations = {
 
     selectGender: "Select gender",
     selectCivilStatus: "Select civil status",
+    selectNationality: "Select nationality",
     selectSuffix: "Select suffix",
 
     male: "Male",
@@ -197,6 +209,7 @@ const translations = {
     dateOfBirth: "Petsa ng Kapanganakan",
     gender: "Kasarian",
     civilStatus: "Katayuang Sibil",
+    selectNationality: "Piliin ang nasyonalidad",
     nationality: "Nasyonalidad",
     phone: "Numero ng Telepono",
     address: "Address",
@@ -303,6 +316,7 @@ const translations = {
     dateOfBirth: "Petsa sa Pagkatawo",
     gender: "Gender",
     civilStatus: "Civil Status",
+    selectNationality: "Pilia ang nasyonalidad",
     nationality: "Nasyonalidad",
     phone: "Numero sa Telepono",
     address: "Address",
@@ -437,6 +451,11 @@ const familyHistoryOptions = [
   "Cancer",
   "Chronic Respiratory Disease",
 ];
+
+const nationalityOptions = [
+  ...Object.values(nationalities.getNames("en")),
+  "Other",
+].sort((a, b) => a.localeCompare(b));
 
 // Reads both the new structured format and old plain-text records.
 const parseStructuredHistory = (value: string) => {
@@ -645,9 +664,101 @@ const PatientInformationForm = ({
     patientType === "self" ? profile?.nationality || "" : "",
   );
 
-  const [address, setAddress] = useState(
-    patientType === "self" ? profile?.address || "" : "",
-  );
+  // =====================================================
+// PHILIPPINE ADDRESS
+// =====================================================
+
+  const [regionOptions, setRegionOptions] = useState<PSGCOption[]>([]);
+  const [provinceOptions, setProvinceOptions] = useState<PSGCOption[]>([]);
+  const [localityOptions, setLocalityOptions] = useState<PSGCOption[]>([]);
+  const [barangayOptions, setBarangayOptions] = useState<PSGCOption[]>([]);
+
+  const [regionCode, setRegionCode] = useState("");
+  const [provinceCode, setProvinceCode] = useState("");
+  const [localityCode, setLocalityCode] = useState("");
+  const [barangayCode, setBarangayCode] = useState("");
+
+  const NO_PROVINCE = "__NO_PROVINCE__";
+
+useEffect(() => {
+  setRegionOptions([...philippines.regions()]);
+}, []);
+
+const handleRegionChange = async (code: string) => {
+  setRegionCode(code);
+  setProvinceCode("");
+  setLocalityCode("");
+  setBarangayCode("");
+
+  setProvinceOptions([]);
+  setLocalityOptions([]);
+  setBarangayOptions([]);
+
+  if (!code) return;
+
+  try {
+    const [provinces, regionLocalities] = await Promise.all([
+      philippines.provinces(code),
+      philippines.localities(code),
+    ]);
+
+    const options: PSGCOption[] = [...provinces];
+
+    // Include cities and municipalities directly under the region.
+    if (regionLocalities.length > 0) {
+      options.unshift({
+        psgc_code: NO_PROVINCE,
+        name: "Independent City / Municipality (No Province)",
+      });
+    }
+
+    setProvinceOptions(options);
+
+    // If the region has no provinces, automatically select
+    // the no-province option and display its localities.
+    if (provinces.length === 0) {
+      setProvinceCode(NO_PROVINCE);
+      setLocalityOptions(regionLocalities);
+    }
+  } catch (error) {
+    console.error("Failed to load region information:", error);
+  }
+};
+
+const handleProvinceChange = async (code: string) => {
+  setProvinceCode(code);
+  setLocalityCode("");
+  setBarangayCode("");
+
+  setLocalityOptions([]);
+  setBarangayOptions([]);
+
+  if (!code) return;
+
+  try {
+    const parentCode = code === NO_PROVINCE ? regionCode : code;
+    const localities = await philippines.localities(parentCode);
+
+    setLocalityOptions(localities);
+  } catch (error) {
+    console.error("Failed to load cities and municipalities:", error);
+  }
+};
+
+const handleLocalityChange = async (code: string) => {
+  setLocalityCode(code);
+  setBarangayCode("");
+  setBarangayOptions([]);
+
+  if (!code) return;
+
+  try {
+    const barangays = await philippines.barangays(code);
+    setBarangayOptions(barangays);
+  } catch (error) {
+    console.error("Failed to load barangays:", error);
+  }
+};
 
   // =====================================================
   // RELATIONSHIP
@@ -753,7 +864,6 @@ useEffect(() => {
     setGender(profile?.gender || "");
     setCivilStatus(profile?.civilStatus || "");
     setNationality(profile?.nationality || "");
-    setAddress(profile?.address || "");
 
     // =========================================
     // LOAD EMERGENCY CONTACT
@@ -847,7 +957,6 @@ useEffect(() => {
     setGender("");
     setCivilStatus("");
     setNationality("");
-    setAddress("");
 
     // =========================================
     // CLEAR RELATIONSHIP
@@ -914,6 +1023,43 @@ useEffect(() => {
       return;
     }
 
+    const selectedRegion = regionOptions.find(
+  (item) => item.psgc_code === regionCode,
+);
+
+const selectedProvince = provinceOptions.find(
+  (item) => item.psgc_code === provinceCode,
+);
+
+const selectedLocality = localityOptions.find(
+  (item) => item.psgc_code === localityCode,
+);
+
+const selectedBarangay = barangayOptions.find(
+  (item) => item.psgc_code === barangayCode,
+);
+
+if (
+  !selectedRegion ||
+  !selectedProvince ||
+  !selectedLocality ||
+  !selectedBarangay
+) {
+  alert("Please complete all four address fields.");
+  return;
+}
+
+const formattedAddress = [
+  selectedRegion.name,
+  selectedProvince.psgc_code === NO_PROVINCE
+    ? ""
+    : selectedProvince.name,
+  selectedLocality.name,
+  selectedBarangay.name,
+]
+  .filter(Boolean)
+  .join(", ");
+
     try {
       setSaving(true);
 
@@ -934,7 +1080,7 @@ useEffect(() => {
             civilStatus,
             nationality,
             phone,
-            address,
+            address: formattedAddress,
 
             // RELATIONSHIP
             relationshipToAccount: relationshipToAccount.trim(),
@@ -1004,7 +1150,7 @@ useEffect(() => {
         gender,
         civilStatus,
         nationality,
-        address,
+        address: formattedAddress,
 
         emergencyContactName,
         emergencyContactRelationship,
@@ -1316,84 +1462,156 @@ useEffect(() => {
                         <span className="ml-1 text-red-500">*</span>
                       </label>
 
-                      <input
+                      <select
                         value={nationality}
                         onChange={(e) => setNationality(e.target.value)}
                         required
                         className={inputClass}
-                      />
+                      >
+                        <option value="">{t.selectNationality}</option>
+
+                        {nationalityOptions.map((option) => (
+                          <option key={option} value={option}>
+                            {option}
+                          </option>
+                        ))}
+                      </select>
                     </div>
 
-                    {/* CONTACT PHONE */}
-                    <div className="sm:col-span-3 lg:col-span-4">
-                      <label className={labelClass}>
-                        {t.phone}
-                        <span className="ml-1 text-red-500">*</span>
-                      </label>
+                    {/* PHONE NUMBER AND RELATIONSHIP */}
+                    <div className="sm:col-span-3 lg:col-span-4 space-y-5">
+                      {/* CONTACT PHONE */}
+                      <div>
+                        <label className={labelClass}>
+                          {t.phone}
+                          <span className="ml-1 text-red-500">*</span>
+                        </label>
 
-                      <div className="relative">
-                        <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                        <div className="relative">
+                          <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
 
-                        <input
-                          type="tel"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          required
-                          className={`${inputClass} pl-10`}
-                        />
+                          <input
+                            type="tel"
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value)}
+                            required
+                            className={`${inputClass} pl-10`}
+                          />
+                        </div>
                       </div>
+
+                      {/* RELATIONSHIP - ONLY FOR SOMEONE ELSE */}
+                      {isSchedulingForOther && (
+                        <div>
+                          <label className={labelClass}>
+                            {t.relationshipTitle}
+                            <span className="ml-1 text-red-500">*</span>
+                          </label>
+
+                          <select
+                            value={relationshipToAccount}
+                            onChange={(e) => setRelationshipToAccount(e.target.value)}
+                            required
+                            className={inputClass}
+                          >
+                            <option value="">Select relationship</option>
+                            <option value="parent">Parent</option>
+                            <option value="spouse">Spouse</option>
+                            <option value="son">Son</option>
+                            <option value="daughter">Daughter</option>
+                            <option value="sibling">Sibling</option>
+                            <option value="guardian">Guardian</option>
+                            <option value="grandparent">Grandparent</option>
+                            <option value="grandchild">Grandchild</option>
+                            <option value="relative">Other Relative</option>
+                            <option value="friend">Friend</option>
+                          </select>
+                        </div>
+                      )}
                     </div>
 
                     {/* ADDRESS */}
-                    <div className="sm:col-span-3 lg:col-span-8">
+                    {/* PHILIPPINE ADDRESS */}
+                    <div className="sm:col-span-6 lg:col-span-8">
                       <label className={labelClass}>
                         {t.address}
                         <span className="ml-1 text-red-500">*</span>
                       </label>
 
-                      <div className="relative">
-                        <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
 
-                        <input
-                          value={address}
-                          onChange={(e) => setAddress(e.target.value)}
-                          required
-                          className={`${inputClass} pl-10`}
-                        />
-                      </div>
-                    </div>
-
-                    {/* RELATIONSHIP - ONLY FOR SOMEONE ELSE */}
-                    {isSchedulingForOther && (
-                      <div className="sm:col-span-3 lg:col-span-4">
-                        <label className={labelClass}>
-                          {t.relationshipTitle}
-                          <span className="ml-1 text-red-500">*</span>
-                        </label>
-
+                        {/* REGION */}
                         <select
-                          value={relationshipToAccount}
-                          onChange={(e) =>
-                            setRelationshipToAccount(e.target.value)
-                          }
+                          value={regionCode}
+                          onChange={(e) => handleRegionChange(e.target.value)}
                           required
                           className={inputClass}
                         >
-                          <option value="">Select relationship</option>
-                          <option value="parent">Parent</option>
-                          <option value="spouse">Spouse</option>
-                          <option value="son">Son</option>
-                          <option value="daughter">Daughter</option>
-                          <option value="sibling">Sibling</option>
-                          <option value="guardian">Guardian</option>
-                          <option value="grandparent">Grandparent</option>
-                          <option value="grandchild">Grandchild</option>
-                          <option value="relative">Other Relative</option>
-                          <option value="friend">Friend</option>
-                          
+                          <option value="">Select Region</option>
+
+                          {regionOptions.map((region) => (
+                            <option key={region.psgc_code} value={region.psgc_code}>
+                              {region.name}
+                            </option>
+                          ))}
                         </select>
+
+                        {/* PROVINCE */}
+                        <select
+                          value={provinceCode}
+                          onChange={(e) => handleProvinceChange(e.target.value)}
+                          disabled={!regionCode}
+                          required
+                          className={inputClass}
+                        >
+                          <option value="">Select Province</option>
+
+                          {provinceOptions.map((province) => (
+                            <option key={province.psgc_code} value={province.psgc_code}>
+                              {province.name}
+                            </option>
+                          ))}
+                        </select>
+
+                        {/* CITY / MUNICIPALITY */}
+                        <select
+                          value={localityCode}
+                          onChange={(e) => handleLocalityChange(e.target.value)}
+                          disabled={!provinceCode}
+                          required
+                          className={inputClass}
+                        >
+                          <option value="">Select City / Municipality</option>
+
+                          {localityOptions.map((locality) => (
+                            <option key={locality.psgc_code} value={locality.psgc_code}>
+                              {locality.name}
+                            </option>
+                          ))}
+                        </select>
+
+                        {/* BARANGAY */}
+                        <select
+                          value={barangayCode}
+                          onChange={(e) => setBarangayCode(e.target.value)}
+                          disabled={!localityCode}
+                          required
+                          className={inputClass}
+                        >
+                          <option value="">Select Barangay</option>
+
+                          {barangayOptions.map((barangay) => (
+                            <option key={barangay.psgc_code} value={barangay.psgc_code}>
+                              {barangay.name}
+                            </option>
+                          ))}
+                        </select>
+
                       </div>
-                    )}
+                    </div>
+                   
+
+                    
                   </div>
                 </section>
 

@@ -875,13 +875,11 @@ export const createClinicReservation = async ({
   dates,
   isFullDay,
   timeSlots,
-  reason,
   confirmConflicts = false,
 }: {
   dates: string[];
   isFullDay: boolean;
   timeSlots: string[];
-  reason: string;
   confirmConflicts?: boolean;
 }) => {
   try {
@@ -894,10 +892,10 @@ export const createClinicReservation = async ({
       };
     }
 
-    if (!dates.length || !reason.trim()) {
+    if (!dates.length) {
       return {
         success: false,
-        message: "Please provide dates and a reservation reason.",
+        message: "Please select at least one date.",
       };
     }
 
@@ -1042,14 +1040,12 @@ export const createClinicReservation = async ({
           ];
         }
       }
-
       const reservationData = {
         date,
         isFullDay: finalIsFullDay,
         timeSlots: JSON.stringify(
           finalIsFullDay ? [] : finalTimeSlots
         ),
-        reason: reason.trim(),
         reservedBy: access.user.$id,
         reservedByName: staffName,
         reservedByRole: staffRole,
@@ -1074,7 +1070,7 @@ export const createClinicReservation = async ({
 
     await logStaffActivity({
       action: "CREATE_CLINIC_RESERVATION",
-      description: `Reserved clinic availability for ${dates.length} date(s). Reason: ${reason.trim()}`,
+     description: `Reserved clinic availability for ${dates.length} date(s).`,
       targetType: "clinic_reservation",
     });
 

@@ -43,7 +43,6 @@ type ClinicReservation = {
   date: string;
   isFullDay: boolean;
   timeSlots?: string | null;
-  reason: string;
   reservedByName: string;
   reservedByRole: string;
   $createdAt?: string;
@@ -105,7 +104,6 @@ export default function ClinicAvailabilityPage() {
   const [endDate, setEndDate] = useState(today);
   const [isFullDay, setIsFullDay] = useState(true);
   const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
-  const [reason, setReason] = useState("");
 
   const [reservations, setReservations] = useState<ClinicReservation[]>([]);
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
@@ -188,10 +186,6 @@ export default function ClinicAvailabilityPage() {
       return;
     }
 
-    if (!reason.trim()) {
-      setError("Please provide a reason for this reservation.");
-      return;
-    }
 
     setSaving(true);
 
@@ -200,7 +194,6 @@ export default function ClinicAvailabilityPage() {
         dates: selectedDates,
         isFullDay,
         timeSlots: isFullDay ? [] : selectedSlots,
-        reason: reason.trim(),
         confirmConflicts,
       });
 
@@ -221,7 +214,6 @@ export default function ClinicAvailabilityPage() {
 
       setShowConflictConfirmation(false);
       setConflicts([]);
-      setReason("");
       setSelectedSlots([]);
       setIsFullDay(true);
       setStartDate(today);
@@ -453,19 +445,6 @@ export default function ClinicAvailabilityPage() {
             </div>
           )}
 
-          {/* REASON */}
-          <div className="mt-6">
-            <label className="mb-2 block text-sm font-semibold text-gray-700 dark:text-gray-300">
-              Reason for reservation
-            </label>
-            <textarea
-              rows={3}
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              placeholder="e.g. Clinic maintenance, staff meeting, medical mission..."
-              className="w-full resize-y rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-red-400 focus:ring-2 focus:ring-red-100 dark:border-gray-700 dark:bg-gray-950 dark:text-white dark:placeholder:text-gray-600 dark:focus:ring-red-950"
-            />
-          </div>
 
           {/* SUBMIT */}
           <div className="mt-6 flex flex-col gap-3 border-t border-gray-100 pt-5 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between">
@@ -609,11 +588,6 @@ export default function ClinicAvailabilityPage() {
                       <Clock className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
                       <span>{getReservationSlots(reservation)}</span>
                     </div>
-
-                    <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
-                      <span className="font-semibold">Reason:</span>{" "}
-                      {reservation.reason}
-                    </p>
 
                     <p className="mt-2 text-xs text-gray-400 dark:text-gray-500">
                       Reserved by {reservation.reservedByName || "Staff"}
