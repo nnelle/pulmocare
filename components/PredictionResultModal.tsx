@@ -473,18 +473,11 @@ export default function PredictionResultModal({
                 </span>
 
                 <div>
-                  <p
-                    className={`
-                      font-bold
-                      ${
-                        isCompleted
-                          ? "text-green-800 dark:text-green-200"
-                          : "text-yellow-800 dark:text-yellow-200"
-                      }
-                    `}
-                  >
-                    {isCompleted ? t("completed") : t("noMatch")}
-                  </p>
+                 {isCompleted && (
+  <p className="font-bold text-green-800 dark:text-green-200">
+    {t("completed")}
+  </p>
+)}
 
                   <p
                     className={`
@@ -545,7 +538,12 @@ export default function PredictionResultModal({
                     >
                       <div className="flex items-start justify-between gap-4">
                         <div>
-                          <p className="font-bold text-gray-900 dark:text-white">
+                         <p className="font-bold text-gray-900 dark:text-white">
+                            {language === "en"
+                              ? "You may possibly have "
+                              : language === "tl"
+                                ? "Posibleng mayroon kang "
+                                : "Posible nga aduna kay "}
                             {match.displayName}
                           </p>
 
@@ -636,41 +634,7 @@ export default function PredictionResultModal({
               </div>
             )}
 
-            {/* NO QUALIFYING MATCH */}
-
-            {isNoMatch && (
-              <div
-                className="
-                  mt-5 rounded-2xl
-                  border border-yellow-200
-                  bg-yellow-50 p-5
-                  dark:border-yellow-900
-                  dark:bg-yellow-950/30
-                "
-              >
-                <div className="flex items-start gap-3">
-                  <span className="text-xl">ℹ️</span>
-
-                  <div>
-                    <p className="font-bold text-yellow-800 dark:text-yellow-200">
-                      {language === "en"
-                        ? "No Qualifying Disease Match"
-                        : language === "tl"
-                          ? "Walang Sapat na Disease Match"
-                          : "Walay Nakaabot nga Disease Match"}
-                    </p>
-
-                    <p className="mt-2 text-sm leading-6 text-yellow-800 dark:text-yellow-200">
-                      {language === "en"
-                        ? "The symptoms you reported did not reach the system's required matching threshold for any of the included pulmonary infection categories. This does not rule out a pulmonary infection or another health condition. Consider consulting a healthcare professional for further evaluation."
-                        : language === "tl"
-                          ? "Hindi umabot sa kinakailangang matching threshold ng system ang mga sintomas na iyong iniulat para sa alinman sa mga pulmonary infection category. Hindi nito inaalis ang posibilidad ng pulmonary infection o iba pang kondisyon. Kumonsulta sa healthcare professional para sa karagdagang pagsusuri."
-                          : "Wala nakaabot sa gikinahanglang matching threshold sa system ang mga sintomas nga imong gitaho alang sa bisan hain sa mga pulmonary infection category. Dili niini ipasabot nga walay pulmonary infection o laing kondisyon. Konsultaha ang healthcare professional alang sa dugang nga pagsusi."}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
+           
 
             {/* SYSTEM MESSAGE */}
 

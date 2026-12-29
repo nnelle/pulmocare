@@ -71,6 +71,7 @@ type AssessmentStep =
   | "chestPain"
   | "fatigue"
   | "breathing"
+  | "suddenOnset"
   | "otherSymptoms";
 
 type Option<T extends string> = {
@@ -83,6 +84,9 @@ type BreathingSymptom =
 
 type OtherSymptom =
   SymptomAnswers["otherSymptoms"][number];
+
+type SuddenOnsetSymptom =
+  SymptomAnswers["suddenOnsetSymptoms"][number];
 
 const breathingOptions: Option<BreathingSymptom>[] = [
   {
@@ -104,9 +108,44 @@ const breathingOptions: Option<BreathingSymptom>[] = [
   {
     value: "wheezing",
     label: {
-      en: "Wheezing",
+      en: "Whistling sound when breathing",
       tl: "May tunog o sipol kapag humihinga",
       ceb: "Naay tingog o sipol inig ginhawa",
+    },
+  },
+];
+
+const suddenOnsetOptions: Option<SuddenOnsetSymptom>[] = [
+  {
+    value: "sore_throat",
+    label: {
+      en: "Sore throat",
+      tl: "Pananakit ng lalamunan",
+      ceb: "Sakit sa tutunlan",
+    },
+  },
+  {
+    value: "runny_or_stuffy_nose",
+    label: {
+      en: "Runny or stuffy nose",
+      tl: "Sipon o baradong ilong",
+      ceb: "Sip-on o baradong ilong",
+    },
+  },
+  {
+    value: "body_aches",
+    label: {
+      en: "Body aches",
+      tl: "Pananakit ng katawan",
+      ceb: "Kasakit sa lawas",
+    },
+  },
+  {
+    value: "headache",
+    label: {
+      en: "Headache",
+      tl: "Sakit ng ulo",
+      ceb: "Sakit sa ulo",
     },
   },
 ];
@@ -152,46 +191,6 @@ const otherOptions: Option<OtherSymptom>[] = [
       ceb: "Pangurog",
     },
   },
-  {
-    value: "sudden_onset",
-    label: {
-      en: "Sudden onset of symptoms",
-      tl: "Biglaang pagsisimula ng sintomas",
-      ceb: "Kalit nga pagsugod sa mga sintomas",
-    },
-  },
-  {
-    value: "sore_throat",
-    label: {
-      en: "Sore throat",
-      tl: "Masakit na lalamunan",
-      ceb: "Sakit sa tutunlan",
-    },
-  },
-  {
-    value: "runny_or_stuffy_nose",
-    label: {
-      en: "Runny or stuffy nose",
-      tl: "Sipon o baradong ilong",
-      ceb: "Sige og sip-on o barado ang ilong",
-    },
-  },
-  {
-    value: "body_aches",
-    label: {
-      en: "Body aches",
-      tl: "Pananakit ng katawan",
-      ceb: "Kasakit sa lawas",
-    },
-  },
-  {
-    value: "headache",
-    label: {
-      en: "Headache",
-      tl: "Sakit ng ulo",
-      ceb: "Sakit sa ulo",
-    },
-  },
 ];
 
 const stepNumber: Record<AssessmentStep, number> = {
@@ -203,7 +202,8 @@ const stepNumber: Record<AssessmentStep, number> = {
   chestPain: 3,
   fatigue: 4,
   breathing: 5,
-  otherSymptoms: 6,
+  suddenOnset: 6,
+  otherSymptoms: 7,
 };
 
 export default function PreDiagnosisPage() {
@@ -366,12 +366,16 @@ export default function PreDiagnosisPage() {
         break;
 
       case "breathing":
+        setCurrentStep("suddenOnset");
+        break;
+
+      case "suddenOnset":
         setCurrentStep("otherSymptoms");
         break;
 
       case "otherSymptoms":
         finishAssessment();
-        break;
+    break;
     }
   };
 
@@ -386,7 +390,8 @@ export default function PreDiagnosisPage() {
       field === "cough" ||
       field === "fever" ||
       field === "chestPain" ||
-      field === "fatigue"
+      field === "fatigue" ||
+      field === "suddenOnsetSymptoms"
     ) {
       normalizedValue = value === "yes";
     }
@@ -412,6 +417,16 @@ export default function PreDiagnosisPage() {
     updateAnswer("breathingSymptoms", updated);
   };
 
+  const toggleSuddenOnsetSymptom = (value: SuddenOnsetSymptom) => {
+  const current = answers.suddenOnsetSymptoms ?? [];
+
+  const updated = current.includes(value)
+    ? current.filter((item) => item !== value)
+    : [...current, value];
+
+  updateAnswer("suddenOnsetSymptoms", updated);
+};
+
   const toggleOtherSymptom = (value: OtherSymptom) => {
     const current = answers.otherSymptoms ?? [];
 
@@ -428,6 +443,8 @@ export default function PreDiagnosisPage() {
     if (!assessment.isComplete) {
       return;
     }
+
+    const hasReportedSymptoms = assessment.symptoms.length > 0;
 
     setIsPredicting(true);
 
@@ -452,16 +469,22 @@ export default function PreDiagnosisPage() {
             matchedSymptoms: match.matchedSymptoms,
             negativeSymptoms: [],
           })) ?? [],
-        message: prediction
+       message: prediction
+        ? text(
+            "The assessment has been completed. Your reported symptoms have been evaluated.",
+            "Nakumpleto na ang pagsusuri. Sinuri na ang mga sintomas na iyong iniulat.",
+            "Nahuman na ang assessment. Gisusi na ang mga sintomas nga imong gitaho.",
+          )
+        : hasReportedSymptoms
           ? text(
-              "The assessment has been completed. Your reported symptoms have been evaluated.",
-              "Nakumpleto na ang pagsusuri. Sinuri na ang mga sintomas na iyong iniulat.",
-              "Nahuman na ang assessment. Gisusi na ang mga sintomas nga imong gitaho.",
+              "Based on the symptoms you provided, they may be related to a pulmonary infection. We recommend visiting Naval Doctors Healthcare Services for further evaluation and proper medical assessment.",
+              "Batay sa mga sintomas na iyong ibinigay, maaaring may kaugnayan ang mga ito sa impeksyon sa baga. Inirerekomenda namin na bumisita ka sa Naval Doctors Healthcare Services para sa karagdagang pagsusuri at wastong medikal na pagtatasa..",
+              "Base sa mga sintomas nga imong gihatag, posible nga may kalabotan kini sa impeksyon sa baga. Among girekomendar nga mobisita ka sa Naval Doctors Healthcare Services alang sa dugang nga pagsusi ug hustong medikal nga pagtimbang-timbang.",
             )
           : text(
-              "There are not enough matching symptoms to provide a preliminary assessment of a specific pulmonary infection. However, the symptoms you reported may still be associated with a pulmonary infection or another respiratory condition. This result does not rule out an infection. Further evaluation by a healthcare professional is recommended.",
-              "Hindi sapat ang mga tumutugmang sintomas upang makapagbigay ng paunang pagtatasa para sa isang partikular na impeksyon sa baga. Gayunpaman, ang mga sintomas na iniulat mo ay maaari pa ring maiugnay sa impeksyon sa baga o iba pang kondisyon sa paghinga. Hindi inaalis ng resultang ito ang posibilidad ng impeksyon. Inirerekomenda ang karagdagang pagsusuri ng isang healthcare professional.",
-              "Dili igo ang mga sintomas nga nagtugma aron makahatag og pasiuna nga pagtasa sa usa ka piho nga impeksyon sa baga. Bisan pa niini, ang mga sintomas nga imong gitaho mahimo gihapong may kalabotan sa impeksyon sa baga o uban pang kondisyon sa pagginhawa. Dili niini gipasabot nga walay impeksyon. Girekomenda ang dugang nga pagsusi sa usa ka healthcare professional.",
+              "No symptoms were reported that indicate a possible pulmonary infection. If you develop symptoms or have health concerns, consult a healthcare professional.",
+              "Walang naiulat na mga sintomas na nagpapahiwatig ng posibleng impeksyon sa baga. Kung magkaroon ka ng mga sintomas o may alalahanin tungkol sa iyong kalusugan, kumonsulta sa isang healthcare professional.",
+              "Walay gitaho nga mga sintomas nga nagpakita og posibleng impeksyon sa baga. Kung makasinati ka og mga sintomas o adunay kabalaka bahin sa imong kahimsog, konsultaha ang usa ka healthcare professional.",
             ),
         red_flag_matches: [],
         triage: {
@@ -476,16 +499,21 @@ export default function PreDiagnosisPage() {
     }, 1500);
   };
 
-  const handleContinue = () => {
-    if (currentStep === "breathing") {
-      setCurrentStep("otherSymptoms");
-      return;
-    }
+    const handleContinue = () => {
+      if (currentStep === "breathing") {
+        setCurrentStep("suddenOnset");
+        return;
+      }
 
-    if (currentStep === "otherSymptoms") {
-      finishAssessment();
-    }
-  };
+      if (currentStep === "suddenOnset") {
+        setCurrentStep("otherSymptoms");
+        return;
+      }
+
+      if (currentStep === "otherSymptoms") {
+        finishAssessment();
+      }
+    };
 
   const resetAssessment = () => {
     setAnswers(startPrediagnosis().answers);
@@ -647,26 +675,34 @@ export default function PreDiagnosisPage() {
             "Pilia ang paghulagway nga angay kanimo.",
           ),
           content: renderSingleChoice(
-            [
-              {
-                value: "phlegm",
-                label: text(
-                  "Cough with phlegm",
-                  "Ubo na may plema",
-                  "Ubo nga naay plema",
-                ),
-              },
-              {
-                value: "phlegm_and_blood",
-                label: text(
-                  "Phlegm with blood",
-                  "Plema na may dugo",
-                  "Plema nga naay dugo",
-                ),
-              },
-            ],
-            "coughDescription",
-          ),
+          [
+            {
+              value: "dry_cough", 
+              label: text(
+                "no phlegm",
+                "walang plema",
+                "walay plema",
+              ),
+            },
+            {
+              value: "phlegm",
+              label: text(
+                "Cough with phlegm",
+                "Ubo na may plema",
+                "Ubo nga naay plema",
+              ),
+            },
+            {
+              value: "phlegm_and_blood",
+              label: text(
+                "Cough with phlegm and blood",
+                "Ubo na may plema at dugo",
+                "Ubo nga naay plema ug dugo",
+              ),
+            },
+          ],
+          "coughDescription",
+        ),
         };
 
       case "fever":
@@ -750,7 +786,7 @@ export default function PreDiagnosisPage() {
           ),
         };
 
-      case "fatigue":
+              case "fatigue":
         return {
           title: text(
             "Have you been experiencing unusual tiredness or fatigue?",
@@ -777,7 +813,7 @@ export default function PreDiagnosisPage() {
           ),
         };
 
-      case "breathing":
+            case "breathing":
         return {
           title: text(
             "Are you experiencing any of these breathing symptoms?",
@@ -793,6 +829,25 @@ export default function PreDiagnosisPage() {
             breathingOptions,
             answers.breathingSymptoms,
             toggleBreathingSymptom,
+          ),
+        };
+
+      case "suddenOnset":
+        return {
+          title: text(
+            "Have you suddenly experienced any of these symptoms?",
+            "Bigla mo bang naranasan ang alinman sa mga sumusunod na sintomas?",
+            "Kalit ba nimo nga nasinati ang bisan hain niini nga mga sintomas?",
+          ),
+          description: text(
+            "Select all symptoms that apply.",
+            "Piliin ang lahat ng naaangkop na sintomas.",
+            "Pilia ang tanan nga angay nga sintomas.",
+          ),
+          content: renderMultiChoice(
+            suddenOnsetOptions,
+            answers.suddenOnsetSymptoms,
+            toggleSuddenOnsetSymptom,
           ),
         };
 
@@ -819,9 +874,12 @@ export default function PreDiagnosisPage() {
 
   const currentQuestion = questionContent();
   const currentQuestionNumber = stepNumber[currentStep];
-  const progress = (currentQuestionNumber / 6) * 100;
+  const progress = (currentQuestionNumber / 7) * 100;
+
   const isMultiSelect =
-    currentStep === "breathing" || currentStep === "otherSymptoms";
+    currentStep === "breathing" ||
+    currentStep === "suddenOnset" ||
+    currentStep === "otherSymptoms";
 
   return (
     <div className="pulmocare-background">
@@ -887,9 +945,9 @@ export default function PreDiagnosisPage() {
             {
               number: "1",
               title: text(
-                "Answer six main screening questions",
-                "Sagutin ang anim na pangunahing tanong",
-                "Tubaga ang unom ka pangunang pangutana",
+                "Answer seven screening questions",
+                "Sagutin ang pitong pangunahing tanong",
+                "Tubaga ang pito ka pangunang pangutana",
               ),
             },
             {
@@ -987,15 +1045,15 @@ export default function PreDiagnosisPage() {
               </span>
 
               <span className="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">
-                6 {text("questions", "tanong", "pangutana")}
+                7 {text("questions", "tanong", "pangutana")}
               </span>
             </div>
 
             <p className="mt-3 text-sm leading-6 text-gray-600 dark:text-gray-300">
-              {text(
-                "You will answer questions about cough, fever, chest discomfort, fatigue, breathing symptoms, and other symptoms.",
-                "May mga tanong tungkol sa ubo, lagnat, pananakit ng dibdib, pagkapagod, sintomas sa paghinga, at iba pang sintomas.",
-                "Adunay mga pangutana bahin sa ubo, hilanat, kasakit sa dughan, kakapoy, sintomas sa pagginhawa, ug uban pang sintomas.",
+              { text(
+                "You will answer questions about cough, fever, chest discomfort, fatigue, breathing symptoms, sudden onset, and other symptoms.",
+                "May mga tanong tungkol sa ubo, lagnat, pananakit ng dibdib, pagkapagod, mga sintomas sa paghinga, biglaang pagsisimula ng sintomas, at iba pang sintomas.",
+                "Adunay mga pangutana bahin sa ubo, hilanat, kasakit sa dughan, kakapoy, mga sintomas sa pagginhawa, kalit nga pagsugod sa mga sintomas, ug uban pang sintomas.",
               )}
             </p>
           </div>
@@ -1034,7 +1092,7 @@ export default function PreDiagnosisPage() {
 
             <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
               {text("Question", "Tanong", "Pangutana")}{" "}
-              {currentQuestionNumber} / 6
+              {currentQuestionNumber} / 7
             </span>
           </div>
 

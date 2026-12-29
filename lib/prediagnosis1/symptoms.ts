@@ -1,4 +1,3 @@
-
 export type SymptomId =
   // Question 1: Cough
   | "cough"
@@ -23,20 +22,22 @@ export type SymptomId =
   | "rapid_breathing"
   | "wheezing"
 
-  // Question 6: Other symptoms
-  | "night_sweats"
-  | "weight_loss"
-  | "loss_of_appetite"
-  | "recent_cold_or_flu"
-  | "chills"
+  // Question 6: Sudden onset symptoms
   | "sudden_onset"
   | "sore_throat"
   | "runny_or_stuffy_nose"
   | "body_aches"
-  | "headache";
+  | "headache"
+
+  // Question 7: Other symptoms
+  | "night_sweats"
+  | "weight_loss"
+  | "loss_of_appetite"
+  | "recent_cold_or_flu"
+  | "chills";
 
 /**
- * Answers collected from the six-question assessment.
+ * Answers collected from the seven-question assessment.
  */
 export type SymptomAnswers = {
   // Question 1: Cough
@@ -46,6 +47,7 @@ export type SymptomAnswers = {
     | "one_week_or_longer"
     | "two_weeks_or_longer";
   coughDescription?:
+    | "dry_cough"
     | "phlegm"
     | "phlegm_and_blood";
 
@@ -66,17 +68,20 @@ export type SymptomAnswers = {
     | "wheezing"
   )[];
 
-  // Question 6: Other symptoms
+  // Question 6: Sudden onset symptoms
+  suddenOnsetSymptoms: (
+    | "sore_throat"
+    | "runny_or_stuffy_nose"
+    | "body_aches"
+    | "headache"
+  )[];
+
+  // Question 7: Other symptoms
   otherSymptoms: (
     | "night_sweats"
     | "weight_loss"
     | "loss_of_appetite"
     | "recent_cold_or_flu"
     | "chills"
-    | "sudden_onset"
-    | "sore_throat"
-    | "runny_or_stuffy_nose"
-    | "body_aches"
-    | "headache"
   )[];
 };

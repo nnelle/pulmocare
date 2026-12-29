@@ -138,7 +138,19 @@ function getAssessedSymptomIds(
   }
 
   // ----------------------------------------------------------
-  // QUESTION 6 — OTHER SYMPTOMS
+  // QUESTION 6 — SUDDEN ONSET SYMPTOMS
+  // ----------------------------------------------------------
+
+  if (Array.isArray(answers.suddenOnsetSymptoms)) {
+    assessed.add("sudden_onset");
+    assessed.add("sore_throat");
+    assessed.add("runny_or_stuffy_nose");
+    assessed.add("body_aches");
+    assessed.add("headache");
+  }
+
+  // ----------------------------------------------------------
+  // QUESTION 7 — OTHER SYMPTOMS
   // ----------------------------------------------------------
 
   if (Array.isArray(answers.otherSymptoms)) {
@@ -147,11 +159,6 @@ function getAssessedSymptomIds(
     assessed.add("loss_of_appetite");
     assessed.add("recent_cold_or_flu");
     assessed.add("chills");
-    assessed.add("sudden_onset");
-    assessed.add("sore_throat");
-    assessed.add("runny_or_stuffy_nose");
-    assessed.add("body_aches");
-    assessed.add("headache");
   }
 
   return assessed;

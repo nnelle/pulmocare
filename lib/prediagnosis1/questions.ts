@@ -165,12 +165,43 @@ export const ASSESSMENT_QUESTIONS: AssessmentQuestion[] = [
     ],
   },
 
-  // QUESTION 6 — OTHER SYMPTOMS
+  // QUESTION 6 — SUDDEN ONSET SYMPTOMS
+
+  {
+    id: "suddenOnsetSymptoms",
+    type: "multi_select",
+    question: "Have you experienced a sudden onset of any of these symptoms?",
+    description: "Select all symptoms that apply. You may also leave this unanswered if none apply.",
+    options: [
+      {
+        value: "sore_throat",
+        label: "Sore throat",
+        description: "Pain or irritation in your throat",
+      },
+      {
+        value: "runny_or_stuffy_nose",
+        label: "Runny or stuffy nose",
+        description: "Runny nose or blocked nose",
+      },
+      {
+        value: "body_aches",
+        label: "Body aches",
+        description: "Pain in your muscles or body",
+      },
+      {
+        value: "headache",
+        label: "Headache",
+        description: "Pain in your head",
+      },
+    ],
+  },
+
+  // QUESTION 7 — OTHER SYMPTOMS
 
   {
     id: "otherSymptoms",
     type: "multi_select",
-    question: "Are you experiencing any of the following symptoms?",
+    question: "Are you experiencing any of these other symptoms?",
     description: "Select all symptoms that apply to you.",
     options: [
       {
@@ -198,31 +229,6 @@ export const ASSESSMENT_QUESTIONS: AssessmentQuestion[] = [
         label: "Chills",
         description: "Feeling cold or shivering",
       },
-      {
-        value: "sudden_onset",
-        label: "Sudden onset of symptoms",
-        description: "Symptoms started suddenly",
-      },
-      {
-        value: "sore_throat",
-        label: "Sore throat",
-        description: "Pain or irritation in your throat",
-      },
-      {
-        value: "runny_or_stuffy_nose",
-        label: "Runny or stuffy nose",
-        description: "Runny nose or blocked nose",
-      },
-      {
-        value: "body_aches",
-        label: "Body aches",
-        description: "Pain in your muscles or body",
-      },
-      {
-        value: "headache",
-        label: "Headache",
-        description: "Pain in your head",
-      },
     ],
   },
 ];
@@ -233,6 +239,7 @@ export const ASSESSMENT_QUESTIONS: AssessmentQuestion[] = [
 
 export const INITIAL_SYMPTOM_ANSWERS: SymptomAnswers = {
   breathingSymptoms: [],
+  suddenOnsetSymptoms: [],
   otherSymptoms: [],
 };
 
@@ -360,11 +367,24 @@ export function getSelectedSymptoms(
     symptoms.add(symptom);
   }
 
-  // QUESTION 6 — OTHER SYMPTOMS
+   // QUESTION 6 — SUDDEN ONSET SYMPTOMS
+
+  const suddenOnsetSymptoms = answers.suddenOnsetSymptoms ?? [];
+
+  for (const symptom of suddenOnsetSymptoms) {
+    symptoms.add(symptom);
+  }
+
+  // Automatically count sudden onset if at least one symptom is selected.
+
+  if (suddenOnsetSymptoms.length > 0) {
+    symptoms.add("sudden_onset");
+  }
+
+  // QUESTION 7 — OTHER SYMPTOMS
 
   for (const symptom of answers.otherSymptoms ?? []) {
     symptoms.add(symptom);
   }
-
   return Array.from(symptoms);
 }
